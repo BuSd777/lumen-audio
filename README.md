@@ -63,7 +63,7 @@ rustup target add x86_64-pc-windows-msvc
 npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --ci --target x86_64-pc-windows-msvc --bundles "nsis,msi" -- --locked
 ```
 
-Установщики появятся в `target/x86_64-pc-windows-msvc/release/bundle/nsis/` и `msi/`. В этой локальной сессии workflow проверен через actionlint, но на GitHub не запускался: удалённый репозиторий и публикация не создавались. [Краткий статус готовности](RELEASE_READY.md).
+Установщики появятся в `target/x86_64-pc-windows-msvc/release/bundle/nsis/` и `msi/`. Полная Windows-сборка коммита `d70d621` прошла 1 января 2027 в приватном репозитории `BuSd777/lumen-audio`: [успешный запуск Actions](https://github.com/BuSd777/lumen-audio/actions/runs/53109076468). EXE и `SHA256SUMS.txt` сохранены локально в `dist-windows/`; каталог исключён из Git. [Краткий статус готовности](RELEASE_READY.md).
 
 На Mac отдельно выполняется проверка Rust-ядра для MSVC:
 
