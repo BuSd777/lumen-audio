@@ -426,7 +426,7 @@ fn autoeq_filter_parser_preserves_geometry_and_refuses_unsupported_filters() {
         shelf.filter_types[1],
         player_audio::dsp::FilterKind::HighShelf
     );
-    assert!(import::parse_autoeq("Filter 1: ON HP Fc 105 Hz Gain 3 dB Q 0.7").is_err());
+    assert!(import::parse_autoeq("Filter 1: ON HP Fc 105 Hz Q 0.7").is_ok());
     assert!(
         import::parse_autoeq("Preamp: NaN dB\nFilter 1: ON PK Fc 100 Hz Gain 3 dB Q 0.7").is_err()
     );
@@ -476,7 +476,10 @@ fn native_watch_create_rename_edit_remove() {
     let mut db = library(tmp.path());
     db.scan(&music).unwrap();
     let mut watcher = FolderWatcher::new().unwrap();
-    assert!(watcher.update(&db.folders().unwrap()).is_empty());
+    assert!(
+        watcher.update(&db.folders().unwrap()).is_empty(),
+        "Native watcher unavailable"
+    );
     let wait =
         |watcher: &mut FolderWatcher, db: &mut Library, predicate: &dyn Fn(&Library) -> bool| {
             let start = Instant::now();
@@ -514,6 +517,9 @@ fn native_watch_create_rename_edit_remove() {
     drop(watcher);
     signal(&music, "created-offline.wav");
     let mut watcher = FolderWatcher::new().unwrap();
-    assert!(watcher.update(&db.folders().unwrap()).is_empty());
+    assert!(
+        watcher.update(&db.folders().unwrap()).is_empty(),
+        "Native watcher unavailable"
+    );
     assert_eq!(watcher.poll(&mut db).unwrap().unwrap().indexed, 1);
 }

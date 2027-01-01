@@ -44,6 +44,7 @@ fn main() -> Result<()> {
             id: i as i64,
             path,
             replay_gain: Default::default(),
+            region: None,
         });
     }
     let engine = Engine::new();

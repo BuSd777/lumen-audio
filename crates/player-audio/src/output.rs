@@ -10,9 +10,22 @@ pub struct OutputOptions {
     /// Bypass volume/EQ/RG/limiter and disallow crossfade. A matching rate is required.
     pub direct: bool,
     pub crossfade_seconds: f64,
+    pub target_rate: Option<u32>,
+    pub match_source_rate: bool,
+    pub resample_only_down: bool,
+    pub buffer_frames: Option<u32>,
 }
 impl OutputOptions {
     pub fn validate(&self) -> Result<()> {
+        ensure!(
+            self.target_rate
+                .is_none_or(|r| (8000..=384000).contains(&r)),
+            "Invalid output sample rate"
+        );
+        ensure!(
+            self.buffer_frames.is_none_or(|r| (128..=8192).contains(&r)),
+            "Output buffer must be 128–8192 frames"
+        );
         ensure!(
             self.crossfade_seconds.is_finite() && (0. ..=12.).contains(&self.crossfade_seconds),
             "Crossfade must be 0–12 seconds"

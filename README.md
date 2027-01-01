@@ -2,7 +2,7 @@
 
 Локальный музыкальный плеер на Rust и Tauri v2 с настоящим нативным стеклом окна и небольшим статическим интерфейсом. macOS: CoreAudio, NSGlassEffectView на macOS 26+ с fallback на NSVisualEffectView. Windows: WASAPI shared и опциональный Exclusive, Acrylic с fallback на Mica; для обоих окон запрашиваются скругления Windows 11 через DWMWCP_ROUND. Весь звук обрабатывается в Rust независимо от WebView.
 
-Ветка `feat/musicbee-parity` развивает 0.1.0. [Матрица MusicBee](MUSICBEE_PARITY.md) содержит 90 групп функций, ограничения и план волн. [Проверки ветки](docs/PARITY_VALIDATION.md) отделены от исторического [релиза 0.1.0](RELEASE_READY.md).
+Ветка `feat/musicbee-parity` развивает 0.1.0. [Матрица MusicBee](PARITY_MATRIX.md) содержит 90 групп функций, ограничения и план волн. [Проверки аудиоэтапа](docs/AUDIO_VALIDATION.md) и [Волны 1](docs/PARITY_VALIDATION.md) отделены от исторического [релиза 0.1.0](RELEASE_READY.md).
 
 ## Запуск на этом Mac
 
@@ -16,7 +16,11 @@ open 'target/debug/bundle/macos/Lumen Audio.app'
 
 ## Возможности
 
-- FLAC, MP3, AAC/M4A, Ogg/Vorbis, Opus, WAV; теги, встроенные/локальные обложки, lyrics и ReplayGain через Lofty. Декодирование Symphonia; Opus через открытый Rust decoder symphonia-opus.
+- Native Rust: FLAC, WAV, ALAC, AAC/M4A, MP3, Ogg Vorbis, Opus, AIFF и lossless WavPack mono/stereo. Для редких APE/TAK/MPC/WMA можно явно выбрать локальный ffmpeg в «Аудиоинструменты → DSP». [Форматы и ограничения](docs/AUDIO_VALIDATION.md).
+- CUE UTF-8/CP1251/Shift-JIS: виртуальные треки, теги листа, очередь и непрерывный decoder/SRC внутри образа; INDEX 00/01, PREGAP/POSTGAP, split export в конвертере.
+- Встроенный BS.1770 / EBU R128 / ReplayGain 2 scanner: Track/Album LUFS и true peak, предпросмотр, запись через Lofty с оригинальными резервными копиями и проверяемый откат.
+- «Аудиоинструменты»: Signal Path с фактическими частотой/форматом/режимом, независимый параметрический каскад, AutoEQ import/export и пресеты, Speed/Tempo/Pitch, Crossfeed, Silence Trimmer, L/R VU.
+- Пакетная очередь конвертера: WAV/FLAC 16/24 bit, Opus, Ogg Vorbis; MP3/AAC — через выбранный локальный ffmpeg. Шаблоны, теги/обложки, опциональный RG/DSP, отмена и отказ заменять существующий файл. Рендер одного трека пока хранится в памяти.
 - Stereo float32 DSP, soft-knee limiter, громкость, ReplayGain Off / Track / Album, отдельный preamp и защита по известному peak. Выбранный отсутствующий тег даёт 0 dB без подмены Track/Album.
 - 10/15 biquad EQ: gain ±18 dB, частота и Q каждой полосы, пресеты и интерактивная АЧХ. Параметры сглаживаются, смена конфигурации фильтров использует 25 ms crossfade.
 - Единый output stream и SPSC ring с запасом около 4 s (минимум 65 536 stereo frames; Crossfade увеличивает его). Следующие треки декодируются заранее. На обычной границе треков устройство не переоткрывается; rubato sinc resampler сохраняет состояние между соседними треками одной исходной частоты.
@@ -97,8 +101,8 @@ RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc \
 
 ## Границы текущей ветки
 
-Shared CoreAudio проверен живым приложением. WASAPI Exclusive прошёл MSVC typecheck/Clippy, но требует Windows hardware-прогона. CoreAudio Integer/Hog включается только на поддерживаемом устройстве; на текущих наушниках проверен Shared fallback. Внутренний PCM float32: Direct не гарантирует побитового сохранения исходного PCM32. ASIO, DSD/DoP, VST, CD/конвертер и device sync отсутствуют.
+Shared CoreAudio проверен живым приложением. WASAPI Exclusive использует event-driven wasapi, integer/float negotiation и MMCSS Pro Audio; MSVC typecheck/Clippy не заменяет Windows hardware-прогон. CoreAudio Hog проверяет physical integer/float формат и владение после старта; на встроенном выходе наушников подтверждён Hog float32. Внутренний PCM float32: Direct не гарантирует сохранения исходного PCM32. Signal Path не показывает подтверждённый Bit-Perfect без цифрового loopback. ASIO, DSD/DoP, VST/Winamp bridge, CD и device sync отсутствуют.
 
-Поддерживаются mono/stereo; многоканальные файлы явно отклоняются. Gapless зависит от metadata delay/padding; поддержаны стандартные теги MP3/Opus и один unit-rate MP4 media edit. Сложные MP4 edit lists отклоняются, точный trim произвольного ADTS AAC не обещается. Смена устройства и seek перестраивают источник. Seek читает от начала трека и на длинных файлах может быть медленным. Крупная реальная коллекция ещё не проходила нагрузочный тест. Остаток — в [матрице паритета](MUSICBEE_PARITY.md).
+Поддерживаются mono/stereo; многоканальные файлы явно отклоняются. Gapless зависит от metadata delay/padding; поддержаны стандартные теги MP3/Opus и один unit-rate MP4 media edit. Сложные MP4 edit lists отклоняются, точный trim произвольного ADTS AAC не обещается. Смена устройства и seek перестраивают источник. Seek читает от начала трека и на длинных файлах может быть медленным. Крупная реальная коллекция ещё не проходила нагрузочный тест. Остаток — в [матрице паритета](PARITY_MATRIX.md).
 
 Проект написан независимо по публичным аудиопринципам и текстовым отчётам musicbee-research: MUSICBEE_AUDIT.md, README, evidence/INVENTORY.md и provenance.json прочитаны read-only. DLL, C#, vendor/decompiled и чужие ассеты не использовались. Лицензия исходного кода — MIT; зависимости имеют собственные открытые лицензии.

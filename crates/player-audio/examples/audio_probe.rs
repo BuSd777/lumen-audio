@@ -25,6 +25,7 @@ fn main() -> Result<()> {
                 id: i as i64,
                 path: root.join(format!("tone.{ext}")),
                 replay_gain: Default::default(),
+                region: None,
             })
             .collect(),
         0,

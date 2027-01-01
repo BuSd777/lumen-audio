@@ -1,5 +1,5 @@
 use crate::{
-    decoder::Decoder,
+    decoder::{Decoder, SegmentDecoder},
     dsp::{Dsp, DspSettings, ReplayGain, SharedDsp},
     output::OutputOptions,
     resample::GaplessResampler,
@@ -32,6 +32,8 @@ pub struct QueueTrack {
     pub id: i64,
     pub path: PathBuf,
     pub replay_gain: ReplayGain,
+    #[serde(default)]
+    pub region: Option<crate::region::AudioRegion>,
 }
 #[derive(Clone, Copy)]
 struct AudioFrame {
@@ -40,6 +42,7 @@ struct AudioFrame {
     index: usize,
     position: u64,
     source_rate: u32,
+    external: bool,
     rg: ReplayGain,
     other: Option<([f32; 2], ReplayGain)>,
 }
@@ -66,6 +69,9 @@ pub struct PlaybackStatus {
     pub direct_active: bool,
     pub output_notice: Option<String>,
     pub rendered_frames: u64,
+    pub output_format: String,
+    pub external_decoder: bool,
+    pub vu_peak: [f32; 2],
 }
 struct Shared {
     playing: AtomicBool,
@@ -75,6 +81,7 @@ struct Shared {
     position: AtomicU64,
     rate: AtomicU32,
     source_rate: AtomicU32,
+    source_external: AtomicBool,
     underruns: AtomicU64,
     opens: AtomicU64,
     ended: AtomicBool,
@@ -83,6 +90,7 @@ struct Shared {
     device: Mutex<String>,
     error: Mutex<Option<String>>,
     dsp: SharedDsp,
+    settings: Mutex<DspSettings>,
     spectrum: [AtomicU32; BINS],
     crossfade_ms: AtomicU32,
     exclusive_requested: AtomicBool,
@@ -91,11 +99,18 @@ struct Shared {
     backend: Mutex<String>,
     output_notice: Mutex<Option<String>>,
     rendered_frames: AtomicU64,
+    output_format: Mutex<String>,
+    vu_peak: [AtomicU32; 2],
+    target_rate: AtomicU32,
+    match_source_rate: AtomicBool,
+    resample_only_down: AtomicBool,
+    buffer_frames: AtomicU32,
 }
 enum Command {
     Load(Vec<QueueTrack>, usize, f64, u64),
     Device(Option<String>, u64),
     Append(Vec<QueueTrack>),
+    Rebuild(u64),
     Shutdown,
 }
 #[derive(Clone)]
@@ -114,6 +129,7 @@ impl Engine {
             position: AtomicU64::new(0),
             rate: AtomicU32::new(48000),
             source_rate: AtomicU32::new(0),
+            source_external: AtomicBool::new(false),
             underruns: AtomicU64::new(0),
             opens: AtomicU64::new(0),
             ended: AtomicBool::new(true),
@@ -122,6 +138,7 @@ impl Engine {
             device: Mutex::new(String::new()),
             error: Mutex::new(None),
             dsp: SharedDsp::default(),
+            settings: Mutex::new(DspSettings::default()),
             spectrum: std::array::from_fn(|_| AtomicU32::new(0)),
             crossfade_ms: AtomicU32::new(0),
             exclusive_requested: AtomicBool::new(false),
@@ -130,6 +147,12 @@ impl Engine {
             backend: Mutex::new("Shared · не запущен".into()),
             output_notice: Mutex::new(None),
             rendered_frames: AtomicU64::new(0),
+            output_format: Mutex::new("не согласован".into()),
+            vu_peak: std::array::from_fn(|_| AtomicU32::new(0)),
+            target_rate: AtomicU32::new(0),
+            match_source_rate: AtomicBool::new(false),
+            resample_only_down: AtomicBool::new(false),
+            buffer_frames: AtomicU32::new(1024),
         });
         let (tx, rx) = mpsc::channel();
         let inner = shared.clone();
@@ -165,7 +188,25 @@ impl Engine {
         Ok(())
     }
     pub fn set_dsp(&self, s: &DspSettings) -> Result<()> {
-        self.shared.dsp.set(s)
+        self.shared.dsp.set(s)?;
+        let mut old = self.shared.settings.lock().unwrap();
+        let rebuild = old.speed != s.speed
+            || old.tempo != s.tempo
+            || old.pitch_semitones != s.pitch_semitones
+            || old.silence_trim != s.silence_trim
+            || old.silence_threshold_db != s.silence_threshold_db;
+        *old = s.clone();
+        drop(old);
+        if rebuild {
+            self.shared.ready_epoch.store(u64::MAX, Release);
+            let epoch = self
+                .shared
+                .epoch
+                .fetch_add(1, std::sync::atomic::Ordering::AcqRel)
+                + 1;
+            self.tx.send(Command::Rebuild(epoch))?;
+        }
+        Ok(())
     }
     pub fn set_device(&self, id: Option<String>) -> Result<()> {
         *self.selected_device.lock().unwrap() = id.clone();
@@ -180,6 +221,18 @@ impl Engine {
     }
     pub fn set_output_options(&self, options: &OutputOptions) -> Result<()> {
         options.validate()?;
+        self.shared
+            .target_rate
+            .store(options.target_rate.unwrap_or(0), Release);
+        self.shared
+            .match_source_rate
+            .store(options.match_source_rate, Release);
+        self.shared
+            .resample_only_down
+            .store(options.resample_only_down, Release);
+        self.shared
+            .buffer_frames
+            .store(options.buffer_frames.unwrap_or(1024), Release);
         self.shared
             .crossfade_ms
             .store((options.crossfade_seconds * 1000.).round() as u32, Release);
@@ -214,10 +267,15 @@ impl Engine {
             error: self.shared.error.lock().unwrap().clone(),
             exclusive: self.shared.exclusive.load(Relaxed),
             direct_active: self.shared.direct_requested.load(Relaxed)
+                && self.shared.dsp.transparent.load(Relaxed)
+                && !self.shared.source_external.load(Relaxed)
                 && self.shared.exclusive.load(Relaxed)
                 && self.shared.source_rate.load(Relaxed) == rate,
             output_notice: self.shared.output_notice.lock().unwrap().clone(),
             rendered_frames: self.shared.rendered_frames.load(Relaxed),
+            output_format: self.shared.output_format.lock().unwrap().clone(),
+            external_decoder: self.shared.source_external.load(Relaxed),
+            vu_peak: std::array::from_fn(|i| f32::from_bits(self.shared.vu_peak[i].load(Relaxed))),
         }
     }
     pub fn shutdown(&self) {
@@ -268,9 +326,29 @@ fn open_stream(
             .context("Output device unavailable")?,
         None => host.default_output_device().context("No output device")?,
     };
-    let config = device.default_output_config()?;
-    #[cfg(target_os = "macos")]
-    let mut config = config;
+    let mut config = device.default_output_config()?;
+    let requested = shared.target_rate.load(Relaxed);
+    let requested = if shared.match_source_rate.load(Relaxed)
+        || (shared.exclusive_requested.load(Relaxed) && requested == 0)
+    {
+        source_rate
+    } else if requested != 0 {
+        requested
+    } else {
+        config.sample_rate()
+    };
+    let requested = if shared.resample_only_down.load(Relaxed) {
+        requested.min(source_rate)
+    } else {
+        requested
+    };
+    if requested != config.sample_rate()
+        && let Some(native) = device
+            .supported_output_configs()?
+            .find_map(|range| range.try_with_sample_rate(requested))
+    {
+        config = native;
+    }
     shared.exclusive.store(false, Release);
     *shared.output_notice.lock().unwrap() = shared_fallback.map(str::to_owned);
     *shared.backend.lock().unwrap() = if cfg!(target_os = "macos") {
@@ -285,15 +363,15 @@ fn open_stream(
     let mut hog = None;
     if shared.exclusive_requested.load(Acquire) && shared_fallback.is_none() {
         #[cfg(target_os = "macos")]
-        match crate::output::macos::HogGuard::acquire(device.id()?.id(), source_rate) {
+        match crate::output::macos::HogGuard::acquire(device.id()?.id(), requested) {
             Ok(guard) => {
                 config = cpal::SupportedStreamConfig::new(
                     2,
-                    source_rate,
+                    requested,
                     cpal::SupportedBufferSize::Unknown,
                     guard.format,
                 );
-                *shared.backend.lock().unwrap() = "CoreAudio · Integer / Hog".into();
+                *shared.backend.lock().unwrap() = format!("CoreAudio · Hog · {:?}", guard.format);
                 shared.exclusive.store(true, Release);
                 hog = Some(guard);
             }
@@ -304,22 +382,26 @@ fn open_stream(
         #[cfg(target_os = "windows")]
         {
             let errors = shared.clone();
+            let generation = shared.meter_generation.load(Acquire);
             match crate::output::wasapi::ExclusiveStream::open(
                 Some(device.id()?.id().to_owned()),
-                source_rate,
+                requested,
                 move |e| {
-                    *errors.error.lock().unwrap() = Some(e);
-                    errors.playing.store(false, Release);
+                    if errors.meter_generation.load(Acquire) == generation {
+                        *errors.error.lock().unwrap() = Some(e);
+                        errors.playing.store(false, Release);
+                    }
                 },
             ) {
                 Ok(exclusive) => {
-                    shared.rate.store(source_rate, Release);
+                    shared.rate.store(requested, Release);
                     *shared.device.lock().unwrap() = device.description()?.name().to_owned();
                     *shared.backend.lock().unwrap() = exclusive.format.clone();
+                    *shared.output_format.lock().unwrap() = exclusive.format.clone();
                     shared.exclusive.store(true, Release);
                     exclusive.start(Box::new(renderer::<f32>(
                         2,
-                        source_rate,
+                        requested,
                         shared.clone(),
                         consumer,
                         meter,
@@ -345,13 +427,18 @@ fn open_stream(
         }
     }
     let rate = config.sample_rate();
+    *shared.output_format.lock().unwrap() =
+        format!("{} ch · {:?}", config.channels(), config.sample_format());
     let mut stream_config = config.config();
     if let cpal::SupportedBufferSize::Range { min, max } = *config.buffer_size() {
         // Playback is not a low-latency monitoring workload. A 1024-frame
         // hardware callback has more scheduling headroom during native window
         // transitions than a device's smallest/default quantum.
-        stream_config.buffer_size = cpal::BufferSize::Fixed(1024_u32.clamp(min, max));
+        stream_config.buffer_size =
+            cpal::BufferSize::Fixed(shared.buffer_frames.load(Relaxed).clamp(min, max));
     }
+    #[cfg(target_os = "macos")]
+    crate::output::macos::prepare_rate(device.id()?.id(), rate)?;
     let name = device.description()?.name().to_owned();
     shared.rate.store(rate, Release);
     *shared.device.lock().unwrap() = name;
@@ -371,6 +458,10 @@ fn open_stream(
         other => Err(anyhow!("Unsupported device format: {other:?}")),
     }?;
     stream.play()?;
+    #[cfg(target_os = "macos")]
+    if let Some(guard) = hog.as_ref() {
+        guard.verify()?;
+    }
     shared.opens.fetch_add(1, Relaxed);
     Ok(DeviceStream {
         _shared: Some(stream),
@@ -395,14 +486,20 @@ fn build_stream<T: cpal::SizedSample + cpal::FromSample<f32> + 'static>(
         meter,
     );
     let errors = shared.clone();
+    let generation = shared.meter_generation.load(Acquire);
     Ok(device.build_output_stream(
         config,
         move |output: &mut [T], _: &cpal::OutputCallbackInfo| render(output),
-        move |error| stream_error(&errors, error),
+        move |error| stream_error(&errors, generation, error),
         None,
     )?)
 }
-fn stream_error(shared: &Shared, error: cpal::Error) {
+fn stream_error(shared: &Shared, generation: u64, error: cpal::Error) {
+    // CoreAudio disconnect/rate notifications can arrive after the old stream
+    // was dropped. They must never stop or count xruns against its successor.
+    if shared.meter_generation.load(Acquire) != generation {
+        return;
+    }
     if error.kind() == cpal::ErrorKind::Xrun {
         // CPAL also reports hardware processor overloads. Count them alongside
         // ring starvation, without permanently pausing an otherwise live stream.
@@ -420,7 +517,12 @@ fn renderer<T: cpal::SizedSample + cpal::FromSample<f32>>(
     mut meter: rtrb::Producer<f32>,
 ) -> impl FnMut(&mut [T]) + Send {
     let mut dsp = Dsp::new(rate);
+    let generation = shared.meter_generation.load(Acquire);
     move |output| {
+        if shared.meter_generation.load(Acquire) != generation {
+            output.fill(T::from_sample(0.));
+            return;
+        }
         let mut underrun = false;
         for frame in output.chunks_mut(channels) {
             // A seek may happen during this callback. Never discard frames
@@ -432,6 +534,8 @@ fn renderer<T: cpal::SizedSample + cpal::FromSample<f32>>(
                 if consumer.peek().is_ok_and(|f| f.epoch == epoch) {
                     let f = consumer.pop().expect("single consumer peeked frame");
                     sample = if shared.direct_requested.load(Relaxed)
+                        && shared.dsp.transparent.load(Relaxed)
+                        && !f.external
                         && shared.exclusive.load(Relaxed)
                         && f.source_rate == rate
                         && f.other.is_none()
@@ -443,6 +547,7 @@ fn renderer<T: cpal::SizedSample + cpal::FromSample<f32>>(
                     shared.index.store(f.index, Relaxed);
                     shared.position.store(f.position + 1, Relaxed);
                     shared.source_rate.store(f.source_rate, Relaxed);
+                    shared.source_external.store(f.external, Relaxed);
                     shared.rendered_frames.fetch_add(1, Relaxed);
                 } else if shared.epoch.load(Acquire) != epoch {
                     // Control changed while this frame was being rendered.
@@ -453,6 +558,10 @@ fn renderer<T: cpal::SizedSample + cpal::FromSample<f32>>(
                 }
             }
             let mono = (sample[0] + sample[1]) * 0.5;
+            for (dst, value) in shared.vu_peak.iter().zip(sample) {
+                let previous = f32::from_bits(dst.load(Relaxed));
+                dst.store(value.abs().max(previous * 0.9998).to_bits(), Relaxed);
+            }
             let _ = meter.push(mono);
             for (i, out) in frame.iter_mut().enumerate() {
                 *out = T::from_sample(if channels == 1 {
@@ -481,12 +590,15 @@ struct Marker {
     index: usize,
     offset: u64,
     source_rate: u32,
+    external: bool,
     rg: ReplayGain,
+    ratio: f64,
 }
 struct PlaybackSource {
     tracks: Vec<QueueTrack>,
     next_index: usize,
-    decoder: Option<Decoder>,
+    decoder: Option<SegmentDecoder>,
+    reusable: Option<SegmentDecoder>,
     converter: Option<GaplessResampler>,
     converter_base: u64,
     output_cursor: u64,
@@ -495,6 +607,12 @@ struct PlaybackSource {
     epoch: u64,
     seek_frames: u64,
     seek_seconds: f64,
+    settings: DspSettings,
+    configured: bool,
+    tempo: crate::transform::Tempo,
+    trimmer: Option<crate::transform::SilenceTrimmer>,
+    trim_leading: u64,
+    flushed: bool,
 }
 impl PlaybackSource {
     fn new(tracks: Vec<QueueTrack>, index: usize, seek: f64, rate: u32, epoch: u64) -> Self {
@@ -502,6 +620,7 @@ impl PlaybackSource {
             tracks,
             next_index: index,
             decoder: None,
+            reusable: None,
             converter: None,
             converter_base: 0,
             output_cursor: 0,
@@ -510,6 +629,12 @@ impl PlaybackSource {
             epoch,
             seek_frames: 0,
             seek_seconds: seek,
+            settings: DspSettings::default(),
+            configured: false,
+            tempo: crate::transform::Tempo::new(1.),
+            trimmer: None,
+            trim_leading: 0,
+            flushed: false,
         }
     }
     fn tag(&mut self, pcm: Vec<[f32; 2]>) -> Vec<AudioFrame> {
@@ -523,8 +648,11 @@ impl PlaybackSource {
                     samples,
                     epoch: self.epoch,
                     index: m.index,
-                    position: self.output_cursor.saturating_sub(m.at) + m.offset,
+                    position: (self.output_cursor.saturating_sub(m.at) as f64 * m.ratio).round()
+                        as u64
+                        + m.offset,
                     source_rate: m.source_rate,
+                    external: m.external,
                     rg: m.rg,
                     other: None,
                 };
@@ -545,11 +673,22 @@ impl PlaybackSource {
                     }
                     return Ok(None);
                 }
-                let decoder = Decoder::open(&self.tracks[self.next_index].path)?;
+                let decoder = if let Some(mut decoder) = self.reusable.take() {
+                    decoder.set_region(self.tracks[self.next_index].region.unwrap_or_default());
+                    decoder
+                } else {
+                    SegmentDecoder::open(
+                        &self.tracks[self.next_index].path,
+                        self.tracks[self.next_index].region,
+                    )?
+                };
+                let pitch = 2_f64.powf(self.settings.pitch_semitones as f64 / 12.);
+                let input_rate = (decoder.sample_rate as f64 * self.settings.speed as f64 * pitch)
+                    .round() as u32;
                 if self
                     .converter
                     .as_ref()
-                    .is_some_and(|r| r.input_rate != decoder.sample_rate)
+                    .is_some_and(|r| r.input_rate != input_rate)
                 {
                     let mut old = self.converter.take().unwrap();
                     let tail = old.finish()?;
@@ -559,7 +698,7 @@ impl PlaybackSource {
                     }
                 }
                 if self.converter.is_none() {
-                    self.converter = Some(GaplessResampler::new(decoder.sample_rate, self.rate)?);
+                    self.converter = Some(GaplessResampler::new(input_rate, self.rate)?);
                 }
                 let at = self.converter_base + self.converter.as_ref().unwrap().target_frames();
                 self.markers.push_back(Marker {
@@ -567,10 +706,18 @@ impl PlaybackSource {
                     index: self.next_index,
                     offset: (self.seek_seconds * self.rate as f64).round() as u64,
                     source_rate: decoder.sample_rate,
+                    external: decoder.uses_external(),
                     rg: self.tracks[self.next_index].replay_gain,
+                    ratio: (self.settings.speed * self.settings.tempo) as f64,
                 });
                 self.seek_frames = (self.seek_seconds * decoder.sample_rate as f64).round() as u64;
                 self.seek_seconds = 0.;
+                self.tempo = crate::transform::Tempo::new(self.settings.tempo as f64 / pitch);
+                self.trimmer = self.settings.silence_trim.then(|| {
+                    crate::transform::SilenceTrimmer::new(self.settings.silence_threshold_db)
+                });
+                self.trim_leading = 0;
+                self.flushed = false;
                 self.decoder = Some(decoder);
                 self.next_index += 1;
             }
@@ -578,13 +725,49 @@ impl PlaybackSource {
                 Some(pcm) => {
                     let skip = self.seek_frames.min(pcm.len() as u64) as usize;
                     self.seek_frames -= skip as u64;
-                    let output = self.converter.as_mut().unwrap().push(&pcm[skip..])?;
+                    let trimmed = self
+                        .trimmer
+                        .as_mut()
+                        .map_or_else(|| pcm[skip..].to_vec(), |t| t.push(&pcm[skip..]));
+                    if let Some(trimmer) = &self.trimmer {
+                        let marker = self.markers.back_mut().expect("current track marker");
+                        let offset = (trimmer.leading as f64 * self.rate as f64
+                            / self.decoder.as_ref().unwrap().sample_rate as f64)
+                            .round() as u64;
+                        marker.offset += offset - self.trim_leading;
+                        self.trim_leading = offset;
+                    }
+                    let transformed = self.tempo.push(&trimmed);
+                    let output = self.converter.as_mut().unwrap().push(&transformed)?;
                     if !output.is_empty() {
                         return Ok(Some(self.tag(output)));
                     }
                 }
                 None => {
-                    self.decoder = None;
+                    if !self.flushed {
+                        self.flushed = true;
+                        if let Some(t) = self.trimmer.as_mut() {
+                            t.finish();
+                        }
+                        let tail = self.tempo.finish();
+                        let output = self.converter.as_mut().unwrap().push(&tail)?;
+                        if !output.is_empty() {
+                            return Ok(Some(self.tag(output)));
+                        }
+                    }
+                    let previous = &self.tracks[self.next_index - 1];
+                    let contiguous = self.tracks.get(self.next_index).is_some_and(|next| {
+                        previous.path == next.path
+                            && previous.region.zip(next.region).is_some_and(|(a, b)| {
+                                a.end_cd == Some(b.start_cd)
+                                    && a.postgap_cd == 0
+                                    && b.pregap_cd == 0
+                            })
+                    });
+                    let decoder = self.decoder.take();
+                    if contiguous {
+                        self.reusable = decoder;
+                    }
                 }
             }
         }
@@ -707,12 +890,34 @@ fn run_worker(rx: Receiver<Command>, shared: Arc<Shared>) {
                         }
                     }
                 }
+                Command::Rebuild(epoch) => {
+                    if let Some(tracks) = loaded.as_ref() {
+                        let index = shared.index.load(Relaxed).min(tracks.len() - 1);
+                        let seek =
+                            shared.position.load(Relaxed) as f64 / shared.rate.load(Relaxed) as f64;
+                        source = Some(TransitionSource::new(
+                            PlaybackSource::new(
+                                tracks.clone(),
+                                index,
+                                seek,
+                                shared.rate.load(Relaxed),
+                                epoch,
+                            ),
+                            f64::from(shared.crossfade_ms.load(Relaxed)) / 1000.,
+                        ));
+                        production_epoch = epoch;
+                        primed_frames = 0;
+                        pending.clear();
+                        shared.ended.store(false, Release);
+                    }
+                }
                 Command::Device(id, epoch) => {
                     device = id;
                     shared_fallback = None;
                     shared.meter_generation.fetch_add(1, Release);
                     stream = None;
                     producer = None;
+                    *shared.error.lock().unwrap() = None;
                     shared.ready_epoch.store(u64::MAX, Release);
                     production_epoch = epoch;
                     primed_frames = 0;
@@ -756,6 +961,7 @@ fn run_worker(rx: Receiver<Command>, shared: Arc<Shared>) {
             }
         }
         if stream.is_none() && source.is_some() {
+            shared.meter_generation.fetch_add(1, Release);
             // A rate change constructs a sinc table before its first output.
             // Keep four seconds ahead even without a fade, so UI snapshots and
             // a debug build cannot consume the entire old-rate tail meanwhile.
@@ -839,6 +1045,12 @@ fn run_worker(rx: Receiver<Command>, shared: Arc<Shared>) {
                 }
             }
         }
+        if let Some(src) = source.as_mut()
+            && !src.source.configured
+        {
+            src.source.settings = shared.settings.lock().unwrap().clone();
+            src.source.configured = true;
+        }
         if let Some(p) = producer.as_mut() {
             let mut budget = 16384;
             while p.slots() > 0 && budget > 0 {
@@ -886,10 +1098,19 @@ mod tests {
     fn device_overload_is_counted_while_fatal_device_error_stops_playback() {
         let engine = Engine::new();
         engine.set_playing(true);
-        stream_error(&engine.shared, cpal::ErrorKind::Xrun.into());
+        stream_error(&engine.shared, 0, cpal::ErrorKind::Xrun.into());
         assert_eq!(engine.status().underruns, 1);
         assert!(engine.status().playing);
-        stream_error(&engine.shared, cpal::ErrorKind::DeviceNotAvailable.into());
+        engine.shared.meter_generation.store(1, Release);
+        stream_error(&engine.shared, 0, cpal::ErrorKind::StreamInvalidated.into());
+        stream_error(&engine.shared, 0, cpal::ErrorKind::Xrun.into());
+        assert!(engine.status().playing && engine.status().error.is_none());
+        assert_eq!(engine.status().underruns, 1);
+        stream_error(
+            &engine.shared,
+            1,
+            cpal::ErrorKind::DeviceNotAvailable.into(),
+        );
         assert!(!engine.status().playing);
         assert!(engine.status().error.is_some());
         engine.shutdown();
@@ -919,6 +1140,7 @@ mod tests {
                     id: n as i64,
                     path,
                     replay_gain: ReplayGain::default(),
+                    region: None,
                 }
             })
             .collect()
@@ -988,13 +1210,22 @@ mod tests {
         );
     }
     #[test]
-    fn direct_renderer_bypasses_volume_eq_and_limiter_only_for_matching_exclusive_rate() {
+    fn direct_renderer_requires_transparent_dsp_and_matching_exclusive_rate() {
         let engine = Engine::new();
         let shared = engine.shared.clone();
         shared.direct_requested.store(true, Release);
         shared.exclusive.store(true, Release);
         shared.ready_epoch.store(0, Release);
         shared.playing.store(true, Release);
+        shared
+            .dsp
+            .set(&DspSettings {
+                enabled: false,
+                volume: 1.,
+                peak_protection: false,
+                ..Default::default()
+            })
+            .unwrap();
         let (mut tx, rx) = rtrb::RingBuffer::new(4);
         let (meter, _) = rtrb::RingBuffer::new(4);
         let f = AudioFrame {
@@ -1003,6 +1234,7 @@ mod tests {
             index: 0,
             position: 0,
             source_rate: 48000,
+            external: false,
             rg: ReplayGain {
                 track_db: Some(-10.),
                 ..Default::default()
@@ -1014,11 +1246,67 @@ mod tests {
         let mut output = [0.; 2];
         render(&mut output);
         assert_eq!(output, [0.99, -0.99]);
+        shared.dsp.set(&DspSettings::default()).unwrap();
+        tx.push(f).ok().unwrap();
+        render(&mut output);
+        assert!(output[0] < 0.99);
         shared.exclusive.store(false, Release);
         tx.push(f).ok().unwrap();
         render(&mut output);
         assert!(output[0] < 0.99);
         engine.shutdown();
+    }
+    #[test]
+    fn cue_image_boundaries_are_sample_exact_without_decoder_reset() {
+        let root = tempfile::tempdir().unwrap();
+        let tracks = constant_tracks(root.path(), &[48000]);
+        let mut a = tracks[0].clone();
+        a.region = Some(crate::region::AudioRegion {
+            start_cd: 0,
+            end_cd: Some(37),
+            ..Default::default()
+        });
+        let mut b = a.clone();
+        b.id = 2;
+        b.region = Some(crate::region::AudioRegion {
+            start_cd: 37,
+            end_cd: None,
+            ..Default::default()
+        });
+        let mut source = PlaybackSource::new(vec![a, b], 0, 0., 48000, 1);
+        let mut out = vec![];
+        while let Some(block) = source.next_block().unwrap() {
+            out.extend(block);
+        }
+        assert_eq!(out.len(), 48000);
+        assert_eq!(out.iter().position(|f| f.index == 1), Some(37 * 48000 / 75));
+        assert!(out.iter().all(|f| f.samples == out[0].samples));
+    }
+    #[test]
+    fn trimmed_position_keeps_source_time_including_seek() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("silence.wav");
+        let mut pcm = vec![[0.; 2]; 4800];
+        pcm.extend(vec![[0.1; 2]; 4800]);
+        pcm.extend(vec![[0.; 2]; 4800]);
+        crate::encode::wav(&path, 48000, 16, &pcm).unwrap();
+        let track = QueueTrack {
+            id: 1,
+            path,
+            replay_gain: Default::default(),
+            region: None,
+        };
+        for seek in [0., 0.05] {
+            let mut source = PlaybackSource::new(vec![track.clone()], 0, seek, 48000, 1);
+            source.settings.silence_trim = true;
+            let mut frames = vec![];
+            while let Some(block) = source.next_block().unwrap() {
+                frames.extend(block);
+            }
+            assert_eq!(frames.len(), 4800);
+            assert_eq!(frames[0].position, 4800);
+            assert_eq!(frames.last().unwrap().position, 9599);
+        }
     }
     #[test]
     fn stale_callback_cannot_discard_future_seek_frames() {
@@ -1029,6 +1317,7 @@ mod tests {
             index: 0,
             position: 0,
             source_rate: 48000,
+            external: false,
             rg: ReplayGain::default(),
             other: None,
         };
@@ -1063,6 +1352,7 @@ mod tests {
                 id: part,
                 path,
                 replay_gain: Default::default(),
+                region: None,
             });
         }
         let mut source = PlaybackSource::new(tracks, 0, 0., 48000, 1);

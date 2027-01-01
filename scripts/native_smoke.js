@@ -7,7 +7,7 @@
  const capture=async name=>{stage=name;await imageReady();await new Promise(r=>setTimeout(r,350));await invoke('smoke_capture',{name});observations.push({stage:name,time:performance.now(),status:await invoke('get_status')});};
  window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
  const save=async(error=null)=>{done=true;await invoke('smoke_report',{report:{checks,errors,observations,error,status:await invoke('get_status'),native:(await invoke('bootstrap')).native_effect,window_number:await invoke('smoke_window_number')}});};
- const watchdog=setTimeout(()=>{if(!done)save('Smoke harness exceeded 150 seconds at '+stage);},150000);
+ const watchdog=setTimeout(()=>{if(!done)save('Smoke harness exceeded 65 seconds at '+stage);},65000);
  try{
   await wait(()=>document.querySelector('#demo-load')||document.querySelector('.album-card'),'app ready');
   document.querySelector('#theme').value='dark';document.querySelector('#theme').dispatchEvent(new Event('change',{bubbles:true}));

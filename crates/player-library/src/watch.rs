@@ -84,6 +84,17 @@ impl FolderWatcher {
         {
             return Ok(None);
         }
+        if !self.events.is_empty() {
+            let cue_sources:Vec<(String,String)>=lib.connection.prepare("SELECT json_extract(metadata,'$.cue.sheet'),json_extract(metadata,'$.cue.image') FROM tracks WHERE json_type(metadata,'$.cue')='object'")?.query_map([],|r|Ok((r.get(0)?,r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+            if self.events.iter().flat_map(|e| &e.paths).any(|p| {
+                crate::cue::is_cue(p)
+                    || cue_sources
+                        .iter()
+                        .any(|(sheet, image)| p == Path::new(sheet) || p == Path::new(image))
+            }) {
+                self.rescan = true;
+            }
+        }
         if self.rescan {
             self.rescan = false;
             self.events.clear();

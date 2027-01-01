@@ -49,6 +49,7 @@ fn main() -> Result<()> {
                 track_db: Some(if i == 1 { 3. } else { -3. }),
                 ..Default::default()
             },
+            region: None,
         });
     }
     let engine = Engine::new();

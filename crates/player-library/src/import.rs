@@ -56,7 +56,11 @@ pub fn parse_autoeq(text: &str) -> Result<DspSettings> {
                 Some("PK") => FilterKind::Peak,
                 Some("LSC" | "LSQ") => FilterKind::LowShelf,
                 Some("HSC" | "HSQ") => FilterKind::HighShelf,
-                _ => bail!("Only PK, LSC/LSQ and HSC/HSQ filters with Q are supported"),
+                Some("LP" | "LPQ") => FilterKind::LowPass,
+                Some("HP" | "HPQ") => FilterKind::HighPass,
+                _ => bail!(
+                    "Only PK, LSC/LSQ, HSC/HSQ, LP/LPQ and HP/HPQ filters with Q are supported"
+                ),
             });
             let number = |key: &str| -> Result<f32> {
                 Ok(parts
@@ -71,14 +75,38 @@ pub fn parse_autoeq(text: &str) -> Result<DspSettings> {
                     .parse()?)
             };
             frequencies.push(number("Fc")?);
-            gains.push(number("Gain")?);
+            let pass = matches!(
+                filter_types.last(),
+                Some(FilterKind::LowPass | FilterKind::HighPass)
+            );
+            ensure!(
+                !pass || !parts.contains(&"Gain") || number("Gain")? == 0.,
+                "Pass filters cannot have a nonzero gain"
+            );
+            gains.push(if pass { 0. } else { number("Gain")? });
             q.push(number("Q")?);
         }
     }
     ensure!(
-        !gains.is_empty() && gains.len() <= 15,
-        "Preset requires 1–15 peaking filters"
+        !gains.is_empty() && gains.len() <= 30,
+        "Preset requires 1–30 parametric filters"
     );
+    let mut parametric = vec![];
+    if gains.len() > 15 {
+        for i in 15..gains.len() {
+            parametric.push(player_audio::dsp::ParametricBand {
+                kind: filter_types[i],
+                frequency: frequencies[i],
+                gain: gains[i],
+                q: q[i],
+                enabled: true,
+            });
+        }
+        gains.truncate(15);
+        frequencies.truncate(15);
+        q.truncate(15);
+        filter_types.truncate(15);
+    }
     let bands = if gains.len() <= 10 { 10 } else { 15 };
     gains.resize(bands, 0.);
     frequencies.resize(bands, 1000.);
@@ -90,11 +118,68 @@ pub fn parse_autoeq(text: &str) -> Result<DspSettings> {
         frequencies,
         q,
         preamp_db: preamp,
+        parametric,
         filter_types,
         ..Default::default()
     };
     s.validate()?;
     Ok(s)
+}
+
+/// Export the exact enabled filter bank, without silently flattening pass filters.
+pub fn export_autoeq(settings: &DspSettings) -> Result<String> {
+    settings.validate()?;
+    ensure!(
+        settings.enabled || settings.parametric.iter().any(|p| p.enabled),
+        "Enable an EQ bank before exporting"
+    );
+    let mut text = format!(
+        "# Lumen: graphic Q exported at 48000 Hz\nPreamp: {:.6} dB\n",
+        settings.preamp_db
+    );
+    let mut filters = vec![];
+    if settings.enabled {
+        for i in 0..settings.bands {
+            filters.push(player_audio::dsp::ParametricBand {
+                kind: settings.filter_types.get(i).copied().unwrap_or_default(),
+                frequency: settings.centers()[i],
+                gain: settings.gains[i],
+                q: settings.q.get(i).copied().unwrap_or(0.),
+                enabled: true,
+            });
+        }
+    }
+    filters.extend(settings.parametric.iter().copied().filter(|p| p.enabled));
+    for (i, p) in filters.iter().enumerate() {
+        let code = match p.kind {
+            FilterKind::Peak => "PK",
+            FilterKind::LowShelf => "LSQ",
+            FilterKind::HighShelf => "HSQ",
+            FilterKind::LowPass => "LPQ",
+            FilterKind::HighPass => "HPQ",
+        };
+        let gain = if matches!(p.kind, FilterKind::LowPass | FilterKind::HighPass) {
+            String::new()
+        } else {
+            format!(" Gain {:.6} dB", p.gain)
+        };
+        let q = if p.q > 0. {
+            p.q
+        } else if p.kind == FilterKind::Peak {
+            player_audio::dsp::graphic_q(48000., p.frequency, settings.bands)
+        } else {
+            std::f32::consts::FRAC_1_SQRT_2
+        };
+        text.push_str(&format!(
+            "Filter {}: ON {} Fc {:.6} Hz{} Q {:.6}\n",
+            i + 1,
+            code,
+            p.frequency,
+            gain,
+            q
+        ));
+    }
+    Ok(text)
 }
 
 pub fn export_playlist(path: &Path, tracks: &[crate::Track]) -> Result<()> {

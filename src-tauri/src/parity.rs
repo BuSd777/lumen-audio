@@ -11,12 +11,15 @@ use std::{collections::HashMap, path::Path};
 #[serde(default)]
 pub struct Preferences {
     pub output: OutputOptions,
+    pub external_decoder: Option<PathBuf>,
     pub auto_dj: Option<SmartDefinition>,
     pub hotkeys: crate::shortcuts::Hotkeys,
 }
 #[tauri::command]
 pub fn set_preferences(preferences: Preferences, app: tauri::AppHandle) -> CommandResult<()> {
     preferences.output.validate().map_err(error)?;
+    player_audio::decoder::set_external_decoder(preferences.external_decoder.clone())
+        .map_err(error)?;
     if let Some(r) = &preferences.auto_dj {
         app.state::<AppState>()
             .library
@@ -378,7 +381,7 @@ pub fn save_eq_profile(name: String, state: State<AppState>) -> CommandResult<()
         return Err("Название профиля: 1–200 символов".into());
     }
     let mut p = profiles(&state);
-    p.remove(0);
+    p.retain(|p| p.origin == "Пользовательский профиль");
     p.retain(|p| p.name != name);
     p.push(EqProfile {
         name: name.into(),

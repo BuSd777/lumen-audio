@@ -112,6 +112,51 @@ pub fn write_tags(path: &Path, patch: &TagPatch) -> Result<PathBuf> {
         picture.set_pic_type(PictureType::CoverFront);
         tag.push_picture(picture);
     }
+    write_tag_transaction(path, &tag)
+}
+
+pub fn write_replaygain(
+    path: &Path,
+    gain: player_audio::dsp::ReplayGain,
+    overwrite: bool,
+) -> Result<PathBuf> {
+    let file = lofty::read_from_path(path)?;
+    let mut tag = file
+        .primary_tag()
+        .or_else(|| file.first_tag())
+        .cloned()
+        .unwrap_or_else(|| Tag::new(file.primary_tag_type()));
+    ensure!(
+        file.file_type().tag_support(tag.tag_type()).is_writable(),
+        "ReplayGain tags unsupported in this format"
+    );
+    let values = [
+        (ItemKey::ReplayGainTrackGain, gain.track_db, true),
+        (ItemKey::ReplayGainTrackPeak, gain.track_peak, false),
+        (ItemKey::ReplayGainAlbumGain, gain.album_db, true),
+        (ItemKey::ReplayGainAlbumPeak, gain.album_peak, false),
+    ];
+    ensure!(
+        overwrite || values.iter().all(|(k, _, _)| tag.get_string(*k).is_none()),
+        "Existing ReplayGain tags: allow overwrite explicitly"
+    );
+    for (key, value, db) in values {
+        tag.remove_key(key);
+        if let Some(v) = value {
+            ensure!(v.is_finite(), "Invalid ReplayGain value");
+            tag.insert_text(
+                key,
+                if db {
+                    format!("{v:+.2} dB")
+                } else {
+                    format!("{v:.8}")
+                },
+            );
+        }
+    }
+    write_tag_transaction(path, &tag)
+}
+fn write_tag_transaction(path: &Path, tag: &Tag) -> Result<PathBuf> {
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
     let stage = path.with_file_name(format!(
         ".lumen-{nonce}.{}",
@@ -285,6 +330,13 @@ impl Library {
                 .iter()
                 .find(|t| t.id == *id)
                 .context("Unknown track")?;
+            if t.cue.is_some() {
+                report.errors.push(format!(
+                    "{}: CUE metadata is read-only; edit its sheet or convert this virtual track",
+                    t.title
+                ));
+                continue;
+            }
             match write_tags(Path::new(&t.path), patch) {
                 Ok(backup) => {
                     report.backups.push(backup.to_string_lossy().into_owned());
@@ -314,6 +366,10 @@ impl Library {
                 .iter()
                 .find(|t| t.id == *id)
                 .context("Unknown track")?;
+            ensure!(
+                t.cue.is_none(),
+                "Organize the CUE sheet/image together outside the virtual track editor"
+            );
             let to = root.join(template_path(template, t)?);
             ensure!(
                 dests.insert(to.clone()),

@@ -56,6 +56,8 @@ jobs:
           package-manager-cache: false
       - name: Rust formatting
         run: cargo fmt --all -- --check
+      - name: Audio interface tests
+        run: node --test scripts/audio_ui.test.mjs
       - name: Tests
         run: cargo test --workspace --all-targets --locked
       - name: Documentation tests

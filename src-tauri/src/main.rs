@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio_tools;
 mod demo;
 mod parity;
 mod shortcuts;
@@ -305,8 +306,8 @@ async fn import_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
             .file()
             .set_title("Импорт пресета или плейлиста")
             .add_filter(
-                "EQ / Playlist",
-                &["sde", "ini", "txt", "json", "m3u", "m3u8", "pls"],
+                "EQ / Playlist / CUE",
+                &["sde", "ini", "txt", "json", "m3u", "m3u8", "pls", "cue"],
             )
             .blocking_pick_file()
         else {
@@ -324,6 +325,19 @@ async fn import_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
             settings.volume = state.settings.lock().unwrap().volume;
             set_dsp(settings, app.clone())?;
             Ok(Some("Пресет импортирован".into()))
+        } else if ext == "cue" {
+            let report = app
+                .state::<AppState>()
+                .library
+                .lock()
+                .unwrap()
+                .index_files(&[path])
+                .map_err(error)?;
+            if !report.errors.is_empty() {
+                return Err(report.errors.join("\n"));
+            }
+            let _ = app.emit("library-changed", ());
+            Ok(Some(format!("CUE: {} виртуальных треков", report.indexed)))
         } else {
             let paths = player_library::import::playlist_paths(&path).map_err(error)?;
             let state = app.state::<AppState>();
@@ -534,15 +548,35 @@ fn main() {
                 && webview.label() == "main"
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
             {
-                let _ = webview.eval(include_str!("../../scripts/native_smoke.js"));
+                let script = if std::env::var_os("LUMEN_AUDIO_SMOKE").is_some() {
+                    include_str!("../../scripts/audio_native_smoke.js")
+                } else {
+                    include_str!("../../scripts/native_smoke.js")
+                };
+                let _ = webview.eval(script);
             }
         })
         .invoke_handler(tauri::generate_handler![
+            audio_tools::signal_path,
+            audio_tools::choose_ffmpeg,
+            audio_tools::convert_preview,
+            audio_tools::convert_start,
+            audio_tools::convert_jobs,
+            audio_tools::convert_cancel,
+            audio_tools::scan_loudness,
+            audio_tools::loudness_status,
+            audio_tools::loudness_cancel,
+            audio_tools::loudness_apply,
+            audio_tools::loudness_undo,
+            audio_tools::export_autoeq,
+            audio_tools::delete_eq_profile,
             smoke::smoke_capture,
             smoke::smoke_report,
             smoke::smoke_capture_window,
             smoke::smoke_resize,
             smoke::smoke_window_number,
+            smoke::smoke_audio_fixture,
+            smoke::smoke_autoeq,
             bootstrap,
             get_status,
             search_tracks,
@@ -598,6 +632,7 @@ fn main() {
                 .filter(|p| p.output.validate().is_ok())
                 .unwrap_or_default();
             engine.set_output_options(&preferences.output)?;
+            player_audio::decoder::set_external_decoder(preferences.external_decoder.clone())?;
             let window = app.get_webview_window("main").context("Main window")?;
             let effect = apply_backdrop(&window);
             app.manage(AppState {
@@ -614,6 +649,7 @@ fn main() {
                 hotkey_status: Mutex::new(String::new()),
                 statistics_generation: std::sync::atomic::AtomicU64::new(0),
             });
+            app.manage(audio_tools::Tools::new());
             setup_media(app.handle());
             shortcuts::setup(app.handle());
             parity::start_library_services(app.handle().clone());

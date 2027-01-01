@@ -1,4 +1,7 @@
+pub mod convert;
+pub mod cue;
 pub mod import;
+pub mod loudness;
 pub mod lyrics;
 pub mod rules;
 pub mod tags;
@@ -58,13 +61,27 @@ pub struct Track {
     pub added_at: i64,
     #[serde(default)]
     pub last_played: Option<i64>,
+    #[serde(default)]
+    pub cue: Option<cue::CueSource>,
 }
 impl Track {
     pub fn queued(&self) -> QueueTrack {
         QueueTrack {
             id: self.id,
-            path: PathBuf::from(&self.path),
+            path: self
+                .cue
+                .as_ref()
+                .map_or_else(|| PathBuf::from(&self.path), |c| c.image.clone()),
             replay_gain: self.replay_gain,
+            region: self
+                .cue
+                .as_ref()
+                .map(|c| player_audio::region::AudioRegion {
+                    start_cd: c.track.index01,
+                    end_cd: c.end_cd,
+                    pregap_cd: c.track.pregap,
+                    postgap_cd: c.track.postgap,
+                }),
         }
     }
 }
@@ -127,6 +144,23 @@ impl Library {
         let mut report = ScanReport::default();
         let mut seen = HashSet::new();
         let tx = self.connection.transaction()?;
+        let mut images = HashSet::new();
+        for entry in WalkDir::new(&root)
+            .follow_links(false)
+            .into_iter()
+            .filter_map(std::result::Result::ok)
+        {
+            let path = entry.path();
+            if entry.file_type().is_file() && cue::is_cue(path) {
+                match cue::index_sheet(&tx, &self.cache, path, &mut report) {
+                    Ok((virtual_paths, image_paths)) => {
+                        seen.extend(virtual_paths);
+                        images.extend(image_paths);
+                    }
+                    Err(e) => report.errors.push(format!("{}: {e:#}", path.display())),
+                }
+            }
+        }
         for entry in WalkDir::new(&root).follow_links(false) {
             let entry = match entry {
                 Ok(e) => e,
@@ -136,7 +170,7 @@ impl Library {
                 }
             };
             let path = entry.path();
-            if !entry.file_type().is_file() || !is_audio(path) {
+            if !entry.file_type().is_file() || !is_audio(path) || images.contains(path) {
                 continue;
             }
             let path_string = path.to_string_lossy().into_owned();
@@ -180,11 +214,15 @@ impl Library {
             let result = (|| -> Result<()> {
                 let path = path.canonicalize()?;
                 ensure!(
-                    path.is_file() && is_audio(&path),
+                    path.is_file() && (is_audio(&path) || cue::is_cue(&path)),
                     "Unsupported local audio file"
                 );
                 if seen.insert(path.clone()) {
-                    index_file(&tx, &self.cache, &path, &path.metadata()?, &mut report)?;
+                    if cue::is_cue(&path) {
+                        cue::index_sheet(&tx, &self.cache, &path, &mut report)?;
+                    } else {
+                        index_file(&tx, &self.cache, &path, &path.metadata()?, &mut report)?;
+                    }
                 }
                 Ok(())
             })();
@@ -381,7 +419,14 @@ pub fn is_audio(path: &Path) -> bool {
     path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
         matches!(
             s.to_ascii_lowercase().as_str(),
-            "flac"
+            "ape"
+                | "tak"
+                | "mpc"
+                | "wma"
+                | "ofr"
+                | "tta"
+                | "wv"
+                | "flac"
                 | "mp3"
                 | "aac"
                 | "m4a"
@@ -405,7 +450,14 @@ fn parse_number(s: &str) -> Option<f32> {
         .filter(|v| v.is_finite())
 }
 fn read_track(path: &Path, cache: &Path) -> Result<Track> {
-    let file = lofty::read_from_path(path)?;
+    let file = match lofty::read_from_path(path) {
+        Ok(file) => file,
+        Err(metadata_error) => {
+            return read_external_track(path).with_context(|| {
+                format!("Metadata reader: {metadata_error}; explicit external fallback unavailable")
+            });
+        }
+    };
     let tag = file.primary_tag().or_else(|| file.first_tag());
     let property = file.properties();
     let text = |key| tag.and_then(|t| t.get_string(key)).map(str::to_owned);
@@ -488,6 +540,59 @@ fn read_track(path: &Path, cache: &Path) -> Result<Track> {
         skip_count: 0,
         added_at: 0,
         last_played: None,
+        cue: None,
+    })
+}
+/// A codec fallback also needs an index entry when Lofty cannot read the
+/// container. Decode on the scanner worker; never invent tags or source bits.
+fn read_external_track(path: &Path) -> Result<Track> {
+    let mut decoder = player_audio::decoder::Decoder::open(path)?;
+    ensure!(
+        decoder.uses_external(),
+        "External decoder is not enabled for this source"
+    );
+    let mut frames = 0_u64;
+    while let Some(block) = decoder.next_stereo()? {
+        frames += block.len() as u64;
+    }
+    ensure!(frames > 0, "External decoder returned empty audio");
+    let duration = frames as f64 / f64::from(decoder.sample_rate);
+    Ok(Track {
+        id: 0,
+        path: path.to_string_lossy().into_owned(),
+        title: path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
+        artist: "Неизвестный исполнитель".into(),
+        album: "Без альбома".into(),
+        album_artist: "Неизвестный исполнитель".into(),
+        track_number: 0,
+        disc: 1,
+        year: None,
+        duration,
+        sample_rate: 0,
+        bit_depth: None,
+        channels: 2,
+        format: path
+            .extension()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_uppercase(),
+        artwork: None,
+        accent: [91, 132, 155],
+        lyrics: None,
+        replay_gain: ReplayGain::default(),
+        favorite: false,
+        genre: String::new(),
+        bitrate: (path.metadata()?.len() as f64 * 8. / duration / 1000.).round() as u32,
+        rating: 0,
+        play_count: 0,
+        skip_count: 0,
+        added_at: 0,
+        last_played: None,
+        cue: None,
     })
 }
 fn cache_cover(bytes: &[u8], cache: &Path) -> Result<(String, [u8; 3])> {

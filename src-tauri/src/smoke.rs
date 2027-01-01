@@ -8,6 +8,57 @@ fn require_smoke() -> CommandResult<()> {
     }
 }
 #[tauri::command]
+pub fn smoke_audio_fixture(app: tauri::AppHandle) -> CommandResult<serde_json::Value> {
+    require_smoke()?;
+    let state = app.state::<AppState>();
+    let root = state.data.join("cue-fixture");
+    std::fs::create_dir_all(&root).map_err(error)?;
+    let path = root.join("image.wav");
+    let mut writer = hound::WavWriter::create(
+        &path,
+        hound::WavSpec {
+            channels: 2,
+            sample_rate: 48000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        },
+    )
+    .map_err(error)?;
+    for i in 0..6 * 48000 {
+        let v = ((std::f32::consts::TAU * 440. * i as f32 / 48000.).sin() * 900.) as i16;
+        writer.write_sample(v).map_err(error)?;
+        writer.write_sample(v).map_err(error)?;
+    }
+    writer.finalize().map_err(error)?;
+    std::fs::write(root.join("album.cue"),"PERFORMER \"Lumen test signals\"\nTITLE \"Continuous image\"\nREM GENRE Test\nREM DATE 2026\nREM DISCID 010203\nFILE image.wav WAVE\nTRACK 01 AUDIO\nTITLE \"Chapter one\"\nINDEX 01 00:00:00\nTRACK 02 AUDIO\nTITLE \"Chapter two\"\nINDEX 00 00:01:70\nINDEX 01 00:02:00\nTRACK 03 AUDIO\nTITLE \"Chapter three\"\nINDEX 01 00:04:00\n").map_err(error)?;
+    let destination = state.data.join("converted");
+    std::fs::create_dir_all(&destination).map_err(error)?;
+    let mut library = state.library.lock().unwrap();
+    let report = library.scan(&root).map_err(error)?;
+    if !report.errors.is_empty() {
+        return Err(report.errors.join("\n"));
+    }
+    let mut tracks: Vec<_> = library
+        .tracks("")
+        .map_err(error)?
+        .into_iter()
+        .filter(|t| t.cue.is_some())
+        .collect();
+    tracks.sort_by_key(|t| t.track_number);
+    drop(library);
+    let _ = app.emit("library-changed", ());
+    Ok(
+        serde_json::json!({"ids":tracks.iter().map(|t|t.id).collect::<Vec<_>>(),"destination":destination}),
+    )
+}
+#[tauri::command]
+pub fn smoke_autoeq(app: tauri::AppHandle) -> CommandResult<()> {
+    require_smoke()?;
+    let mut settings=player_library::import::parse_autoeq("Preamp: -4 dB\nFilter 1: ON PK Fc 120 Hz Gain 2 dB Q 0.7\nFilter 2: ON HSQ Fc 7000 Hz Gain -1.5 dB Q 0.8\nFilter 3: ON HPQ Fc 20 Hz Q 0.707\n").map_err(error)?;
+    settings.volume = 0.15;
+    super::set_dsp(settings, app)
+}
+#[tauri::command]
 pub async fn smoke_capture(name: String, window: tauri::WebviewWindow) -> CommandResult<String> {
     require_smoke()?;
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {

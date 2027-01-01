@@ -54,17 +54,58 @@ pub enum FilterKind {
     Peak,
     LowShelf,
     HighShelf,
+    LowPass,
+    HighPass,
 }
 impl FilterKind {
     fn from_index(i: usize) -> Self {
         match i {
             1 => Self::LowShelf,
             2 => Self::HighShelf,
+            3 => Self::LowPass,
+            4 => Self::HighPass,
             _ => Self::Peak,
         }
     }
 }
 
+pub const PARAMETRIC_FILTERS: usize = 15;
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ParametricBand {
+    pub kind: FilterKind,
+    pub frequency: f32,
+    pub gain: f32,
+    pub q: f32,
+    pub enabled: bool,
+}
+impl Default for ParametricBand {
+    fn default() -> Self {
+        Self {
+            kind: FilterKind::Peak,
+            frequency: 1000.,
+            gain: 0.,
+            q: 0.707,
+            enabled: true,
+        }
+    }
+}
+struct AtomicBand {
+    frequency: AtomicU32,
+    gain: AtomicU32,
+    q: AtomicU32,
+    kind: AtomicUsize,
+}
+impl Default for AtomicBand {
+    fn default() -> Self {
+        Self {
+            frequency: AtomicU32::new(1000_f32.to_bits()),
+            gain: AtomicU32::new(0),
+            q: AtomicU32::new(0.707_f32.to_bits()),
+            kind: AtomicUsize::new(0),
+        }
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DspSettings {
@@ -80,6 +121,13 @@ pub struct DspSettings {
     pub peak_protection: bool,
     pub volume: f32,
     pub balance: f32,
+    pub crossfeed: f32,
+    pub speed: f32,
+    pub tempo: f32,
+    pub pitch_semitones: f32,
+    pub silence_trim: bool,
+    pub silence_threshold_db: f32,
+    pub parametric: Vec<ParametricBand>,
 }
 impl Default for DspSettings {
     fn default() -> Self {
@@ -96,6 +144,13 @@ impl Default for DspSettings {
             peak_protection: true,
             volume: 0.65,
             balance: 0.,
+            crossfeed: 0.,
+            speed: 1.,
+            tempo: 1.,
+            pitch_semitones: 0.,
+            silence_trim: false,
+            silence_threshold_db: -80.,
+            parametric: vec![],
         }
     }
 }
@@ -144,7 +199,49 @@ impl DspSettings {
             self.balance.is_finite() && (-1. ..=1.).contains(&self.balance),
             "Invalid channel balance"
         );
+        ensure!(
+            self.crossfeed.is_finite() && (0. ..=1.).contains(&self.crossfeed),
+            "Invalid crossfeed"
+        );
+        ensure!(
+            [self.speed, self.tempo]
+                .iter()
+                .all(|v| v.is_finite() && (0.5..=2.).contains(v)),
+            "Speed/Tempo must be 0.5–2"
+        );
+        ensure!(
+            self.pitch_semitones.is_finite() && self.pitch_semitones.abs() <= 12.,
+            "Pitch must be within one octave"
+        );
+        ensure!(
+            self.silence_threshold_db.is_finite()
+                && (-120. ..=-30.).contains(&self.silence_threshold_db),
+            "Invalid silence threshold"
+        );
+        ensure!(
+            self.parametric.len() <= PARAMETRIC_FILTERS
+                && self.parametric.iter().all(|p| p.frequency.is_finite()
+                    && (20. ..=22000.).contains(&p.frequency)
+                    && p.q.is_finite()
+                    && (0.1..=18.).contains(&p.q)
+                    && p.gain.is_finite()
+                    && p.gain.abs() <= 18.),
+            "Invalid parametric filter bank"
+        );
         Ok(())
+    }
+    pub fn transparent(&self) -> bool {
+        !self.enabled
+            && !self.parametric.iter().any(|p| p.enabled)
+            && self.replay_gain == ReplayGainMode::Off
+            && self.volume == 1.
+            && self.balance == 0.
+            && self.crossfeed == 0.
+            && self.speed == 1.
+            && self.tempo == 1.
+            && self.pitch_semitones == 0.
+            && !self.silence_trim
+            && !self.peak_protection
     }
     pub fn centers(&self) -> &[f32] {
         if self.frequencies.is_empty() {
@@ -168,6 +265,11 @@ pub struct SharedDsp {
     peak_protection: AtomicBool,
     volume: AtomicU32,
     balance: AtomicU32,
+    crossfeed: AtomicU32,
+    pub transparent: AtomicBool,
+    parametric: [AtomicBand; PARAMETRIC_FILTERS],
+    param_count: AtomicUsize,
+    param_generation: AtomicUsize,
 }
 impl Default for SharedDsp {
     fn default() -> Self {
@@ -184,6 +286,11 @@ impl Default for SharedDsp {
             peak_protection: AtomicBool::new(true),
             volume: AtomicU32::new(0.65_f32.to_bits()),
             balance: AtomicU32::new(0),
+            crossfeed: AtomicU32::new(0),
+            transparent: AtomicBool::new(false),
+            parametric: std::array::from_fn(|_| AtomicBand::default()),
+            param_count: AtomicUsize::new(0),
+            param_generation: AtomicUsize::new(0),
         };
         s.set(&DspSettings::default()).expect("valid defaults");
         s
@@ -201,6 +308,17 @@ impl SharedDsp {
                 Relaxed,
             );
         }
+        let mut count = 0;
+        for p in s.parametric.iter().filter(|p| p.enabled) {
+            let atom = &self.parametric[count];
+            atom.frequency.store(p.frequency.to_bits(), Relaxed);
+            atom.gain.store(p.gain.to_bits(), Relaxed);
+            atom.q.store(p.q.to_bits(), Relaxed);
+            atom.kind.store(p.kind as usize, Relaxed);
+            count += 1;
+        }
+        self.param_count.store(count, Relaxed);
+        self.param_generation.fetch_add(1, Relaxed);
         self.bands.store(s.bands, Relaxed);
         self.enabled.store(s.enabled, Relaxed);
         self.preamp.store(s.preamp_db.to_bits(), Relaxed);
@@ -210,10 +328,15 @@ impl SharedDsp {
         self.peak_protection.store(s.peak_protection, Relaxed);
         self.volume.store(s.volume.to_bits(), Relaxed);
         self.balance.store(s.balance.to_bits(), Relaxed);
+        self.crossfeed.store(s.crossfeed.to_bits(), Relaxed);
+        self.transparent.store(s.transparent(), Relaxed);
         Ok(())
     }
 }
 
+pub fn graphic_q(rate: f32, frequency: f32, bands: usize) -> f32 {
+    resolved_q(rate, frequency, 0., bands)
+}
 fn resolved_q(rate: f32, frequency: f32, q: f32, bands: usize) -> f32 {
     let frequency = frequency.clamp(5., rate * 0.47);
     let omega = std::f32::consts::TAU * frequency / rate;
@@ -249,6 +372,8 @@ fn design_filter(
             FilterKind::Peak => Type::PeakingEQ(gain),
             FilterKind::LowShelf => Type::LowShelf(gain),
             FilterKind::HighShelf => Type::HighShelf(gain),
+            FilterKind::LowPass => Type::LowPass,
+            FilterKind::HighPass => Type::HighPass,
         },
         rate.hz(),
         frequency.hz(),
@@ -257,29 +382,39 @@ fn design_filter(
     .expect("bounded filter parameters")
 }
 
+fn coefficient_response(c: Coefficients<f32>, w: f32) -> f32 {
+    let mag = |a: f32, b: f32, c: f32| {
+        let re = a + b * w.cos() + c * (2. * w).cos();
+        let im = -b * w.sin() - c * (2. * w).sin();
+        (re * re + im * im).sqrt()
+    };
+    20. * (mag(c.b0, c.b1, c.b2) / mag(1., c.a1, c.a2))
+        .max(1e-12)
+        .log10()
+}
 pub fn response_db(s: &DspSettings, rate: f32, f: f32) -> f32 {
-    if !s.enabled {
+    if !s.enabled && !s.parametric.iter().any(|p| p.enabled) {
         return 0.;
     }
     let w = std::f32::consts::TAU * f / rate;
     let mut db = s.preamp_db;
-    for i in 0..s.bands {
-        let c = design_filter(
-            rate,
-            s.centers()[i],
-            s.gains[i],
-            s.q.get(i).copied().unwrap_or(0.),
-            s.bands,
-            s.filter_types.get(i).copied().unwrap_or_default(),
-        );
-        let mag = |a: f32, b: f32, c: f32| {
-            (a + b * w.cos() + c * (2. * w).cos()).powi(2)
-                + (b * w.sin() + c * (2. * w).sin()).powi(2)
-        };
-        db += 10.
-            * (mag(c.b0, c.b1, c.b2) / mag(1., c.a1, c.a2))
-                .max(1e-12)
-                .log10();
+    if s.enabled {
+        for i in 0..s.bands {
+            db += coefficient_response(
+                design_filter(
+                    rate,
+                    s.centers()[i],
+                    s.gains[i],
+                    s.q.get(i).copied().unwrap_or(0.),
+                    s.bands,
+                    s.filter_types.get(i).copied().unwrap_or_default(),
+                ),
+                w,
+            );
+        }
+    }
+    for p in s.parametric.iter().filter(|p| p.enabled) {
+        db += coefficient_response(design_filter(rate, p.frequency, p.gain, p.q, 15, p.kind), w);
     }
     db
 }
@@ -311,6 +446,13 @@ pub struct Dsp {
     level: f32,
     target_level: f32,
     balance: f32,
+    crossfeed_low: [f32; 2],
+    parametric: [[DirectForm1<f32>; PARAMETRIC_FILTERS]; 2],
+    old_parametric: [[DirectForm1<f32>; PARAMETRIC_FILTERS]; 2],
+    param_count: usize,
+    old_param_count: usize,
+    param_transition: usize,
+    param_generation: usize,
 }
 impl Dsp {
     pub fn new(rate: u32) -> Self {
@@ -331,6 +473,13 @@ impl Dsp {
             level: 0.,
             target_level: 0.65,
             balance: 0.,
+            crossfeed_low: [0.; 2],
+            parametric: [[DirectForm1::new(identity); PARAMETRIC_FILTERS]; 2],
+            old_parametric: [[DirectForm1::new(identity); PARAMETRIC_FILTERS]; 2],
+            param_count: 0,
+            old_param_count: 0,
+            param_transition: 0,
+            param_generation: usize::MAX,
         }
     }
     pub fn process(&mut self, input: [f32; 2], rg: ReplayGain, s: &SharedDsp) -> [f32; 2] {
@@ -345,6 +494,28 @@ impl Dsp {
         s: &SharedDsp,
     ) -> [f32; 2] {
         if self.tick == 0 {
+            let generation = s.param_generation.load(Relaxed);
+            if generation != self.param_generation {
+                self.old_parametric = self.parametric;
+                self.old_param_count = self.param_count;
+                self.param_transition = self.transition_length;
+                self.param_count = s.param_count.load(Relaxed);
+                self.param_generation = generation;
+                for i in 0..self.param_count {
+                    let p = &s.parametric[i];
+                    let c = design_filter(
+                        self.rate,
+                        f32::from_bits(p.frequency.load(Relaxed)),
+                        f32::from_bits(p.gain.load(Relaxed)),
+                        f32::from_bits(p.q.load(Relaxed)),
+                        15,
+                        FilterKind::from_index(p.kind.load(Relaxed)),
+                    );
+                    for side in &mut self.parametric {
+                        side[i] = DirectForm1::new(c);
+                    }
+                }
+            }
             let bands = s.bands.load(Relaxed);
             let alpha = 1. - (-64. / (self.rate * 0.025)).exp();
             if self.count != bands
@@ -406,7 +577,7 @@ impl Dsp {
                     side[i].replace_coefficients(c);
                 }
             }
-            let preamp = if s.enabled.load(Relaxed) {
+            let preamp = if s.enabled.load(Relaxed) || self.param_count > 0 {
                 f32::from_bits(s.preamp.load(Relaxed))
             } else {
                 0.
@@ -443,8 +614,10 @@ impl Dsp {
                     .map(|(pcm, _)| pcm[channel] * other_gain)
                     .unwrap_or(0.);
             let mut value = mixed;
-            for f in &mut self.filters[channel][..self.count] {
-                value = f.run(value);
+            if s.enabled.load(Relaxed) {
+                for f in &mut self.filters[channel][..self.count] {
+                    value = f.run(value);
+                }
             }
             if self.transition > 0 {
                 let mut previous = mixed;
@@ -454,13 +627,42 @@ impl Dsp {
                 let mix = 1. - self.transition as f32 / self.transition_length as f32;
                 value = previous + (value - previous) * mix;
             }
+            let dry = value;
+            for filter in &mut self.parametric[channel][..self.param_count] {
+                value = filter.run(value);
+            }
+            if self.param_transition > 0 {
+                let mut previous = dry;
+                for filter in &mut self.old_parametric[channel][..self.old_param_count] {
+                    previous = filter.run(previous);
+                }
+                let mix = 1. - self.param_transition as f32 / self.transition_length as f32;
+                value = previous + (value - previous) * mix;
+            }
             let balance = if channel == 0 {
                 1. - self.balance.max(0.)
             } else {
                 1. + self.balance.min(0.)
             };
-            output[channel] = soft_clip(value * self.level * balance);
+            value *= self.level * balance;
+            output[channel] = if s.peak_protection.load(Relaxed) {
+                soft_clip(value)
+            } else {
+                value
+            };
         }
+        let crossfeed = f32::from_bits(s.crossfeed.load(Relaxed));
+        let alpha = 1. - (-std::f32::consts::TAU * 700. / self.rate).exp();
+        for (state, value) in self.crossfeed_low.iter_mut().zip(output) {
+            *state += alpha * (value - *state);
+        }
+        if crossfeed > 0. {
+            output = [
+                (output[0] + crossfeed * self.crossfeed_low[1]) / (1. + crossfeed),
+                (output[1] + crossfeed * self.crossfeed_low[0]) / (1. + crossfeed),
+            ];
+        }
+        self.param_transition = self.param_transition.saturating_sub(1);
         self.transition = self.transition.saturating_sub(1);
         output
     }
@@ -469,6 +671,44 @@ impl Dsp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn independent_parametric_cascade_and_bypass() {
+        let shared = SharedDsp::default();
+        let mut settings = DspSettings {
+            enabled: false,
+            volume: 1.,
+            peak_protection: false,
+            parametric: vec![ParametricBand {
+                frequency: 1000.,
+                gain: 6.0206,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let amplitude = |settings: &DspSettings| {
+            shared.set(settings).unwrap();
+            let mut dsp = Dsp::new(48000);
+            let mut energy = 0_f64;
+            for i in 0..96000 {
+                let x = (std::f32::consts::TAU * 1000. * i as f32 / 48000.).sin() * 0.1;
+                let y = dsp.process([x; 2], ReplayGain::default(), &shared);
+                assert_eq!(y[0], y[1]);
+                if i >= 48000 {
+                    energy += f64::from(y[0]).powi(2);
+                }
+            }
+            (energy / 24000.).sqrt()
+        };
+        assert!((amplitude(&settings) - 0.2).abs() < 0.001);
+        settings.enabled = true;
+        settings.gains[5] = -6.0206;
+        settings.q = vec![0.707; 10];
+        assert!((amplitude(&settings) - 0.1).abs() < 0.001);
+        settings.enabled = false;
+        settings.parametric[0].enabled = false;
+        assert!((amplitude(&settings) - 0.1).abs() < 0.001);
+        assert!(settings.transparent());
+    }
     #[test]
     fn crossfade_replaygain_is_per_source_and_balance_attenuates_only_one_channel() {
         let shared = SharedDsp::default();
