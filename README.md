@@ -15,9 +15,9 @@
 | Платформа | Требования | Получение |
 | --- | --- | --- |
 | Windows 11 x64 | Microsoft Edge WebView2 Runtime | Готовые EXE и MSI в [релизе v0.1.0](https://github.com/BuSd777/lumen-audio/releases/tag/v0.1.0) |
-| macOS Apple Silicon | macOS 12+; NSGlassEffectView на macOS 26+, NSVisualEffectView на более ранних версиях | [Сборка из исходников](#macos-apple-silicon); DMG в этот релиз не включён |
+| macOS Apple Silicon | macOS 12+; NSGlassEffectView на macOS 26+, NSVisualEffectView на более ранних версиях | Готовый DMG в [релизе v0.1.0](https://github.com/BuSd777/lumen-audio/releases/tag/v0.1.0); [сборка из исходников](#macos-apple-silicon) |
 
-Для Windows достаточно установить **один** пакет: NSIS `.exe` или альтернативный `.msi`. Контрольные суммы обоих файлов опубликованы в `SHA256SUMS.txt` рядом с установщиками.
+Для Windows достаточно установить **один** пакет: NSIS `.exe` или альтернативный `.msi`. На macOS откройте `.dmg` и перенесите `Lumen Audio.app` в `Applications`. Контрольные суммы EXE, MSI и DMG опубликованы в `SHA256SUMS.txt` рядом с установщиками.
 
 **Windows SmartScreen:** установщики пока не имеют цифровой подписи издателя, поэтому Windows может показать предупреждение о неизвестном приложении. Перед запуском проверьте источник загрузки и SHA-256 файла. Успешная сборка в CI подтверждена; установка, WASAPI, медиаклавиши и оформление на Windows 11 ещё требуют проверки на устройстве.
 
