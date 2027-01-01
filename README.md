@@ -1,6 +1,6 @@
 # Lumen Audio
 
-Локальный музыкальный плеер на Rust и Tauri v2 с настоящим нативным стеклом окна и небольшим статическим интерфейсом. macOS: CoreAudio, NSGlassEffectView на macOS 26+ с fallback на NSVisualEffectView. Windows: WASAPI shared, Mica с fallback на Acrylic. Весь звук обрабатывается в Rust независимо от WebView.
+Локальный музыкальный плеер на Rust и Tauri v2 с настоящим нативным стеклом окна и небольшим статическим интерфейсом. macOS: CoreAudio, NSGlassEffectView на macOS 26+ с fallback на NSVisualEffectView. Windows: WASAPI shared, Acrylic с fallback на Mica; для обоих окон запрашиваются скругления Windows 11 через DWMWCP_ROUND. Весь звук обрабатывается в Rust независимо от WebView.
 
 ## Запуск на этом Mac
 
@@ -46,7 +46,24 @@ CLI вызывается из временного npm cache. frontendDist ук�
 
 ## Windows для друга
 
-[Workflow](.github/workflows/build.yml) запускает форматирование, все тесты, Clippy и Tauri build на macos-latest и windows-latest. После загрузки этого репозитория на GitHub его можно запустить вручную в Actions; артефакт Windows содержит NSIS .exe и MSI .msi. В этой локальной сессии GitHub workflow не запускался: удалённый репозиторий и публикация не создавались.
+[Workflow](.github/workflows/build.yml) запускается при push в main, теге v*, pull request или вручную. Он проверяет форматирование, тесты всех workspace targets, doctests и Clippy, затем собирает Windows x64 на windows-2022 и macOS arm64 на macos-latest. Rust зафиксирован на 1.100.0, Tauri CLI — на 2.13.1; зависимости берутся из Cargo.lock.
+
+После загрузки репозитория на GitHub откройте **Actions → Test and build Lumen Audio → Run workflow**. В успешном запуске скачайте один из артефактов и распакуйте ZIP:
+
+- **Lumen-Audio-windows-x64-exe** — NSIS-установщик `.exe` для друга с Windows 11.
+- **Lumen-Audio-windows-x64-msi** — альтернативный MSI-установщик `.msi`.
+- **Lumen-Audio-macos-arm64-dmg** — образ `.dmg` для Apple Silicon.
+
+Достаточно установить один Windows-пакет. Наличие `.exe` и `.msi` проверяется раздельно; артефакты хранятся 14 дней. Главное окно сохраняет системные кнопки закрытия/сворачивания, Mini-Player остаётся отдельным окном поверх остальных. Acrylic, Mica и скругления применяются по возможности; при недоступности эффекта остаётся CSS Glass.
+
+Для сборки на Windows с Rust 1.100.0, Node.js 24, MSVC Build Tools и Windows SDK:
+
+```powershell
+rustup target add x86_64-pc-windows-msvc
+npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --ci --target x86_64-pc-windows-msvc --bundles "nsis,msi" -- --locked
+```
+
+Установщики появятся в `target/x86_64-pc-windows-msvc/release/bundle/nsis/` и `msi/`. В этой локальной сессии workflow проверен через actionlint, но на GitHub не запускался: удалённый репозиторий и публикация не создавались. [Краткий статус готовности](RELEASE_READY.md).
 
 На Mac отдельно выполняется проверка Rust-ядра для MSVC:
 

@@ -2,6 +2,8 @@
 
 mod demo;
 mod smoke;
+#[cfg(target_os = "windows")]
+mod windows;
 use anyhow::{Context, Result, ensure};
 use player_audio::{
     dsp::{DspSettings, response_db},
@@ -358,12 +360,18 @@ fn apply_backdrop(window: &tauri::WebviewWindow) -> String {
     }
     #[cfg(target_os = "windows")]
     {
-        let _ = window.set_decorations(false);
-        if window_vibrancy::apply_mica(window, Some(true)).is_ok() {
-            return "Windows Mica".into();
+        // Keep the main window's native caption controls and the mini player's own style.
+        let _ = window.set_shadow(true);
+        if let Ok(hwnd) = window.hwnd()
+            && let Err(result) = windows::round_corners(hwnd.0)
+        {
+            eprintln!("Windows rounded corners unavailable: HRESULT {result:#010x}");
         }
         if window_vibrancy::apply_acrylic(window, Some((22, 26, 38, 175))).is_ok() {
             return "Windows Acrylic".into();
+        }
+        if window_vibrancy::apply_mica(window, Some(true)).is_ok() {
+            return "Windows Mica".into();
         }
     }
     "CSS Glass".into()

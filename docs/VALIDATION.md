@@ -7,7 +7,8 @@
 Все команды завершились успешно:
 
 ```sh
-cargo test --workspace --locked
+cargo test --workspace --all-targets --locked
+cargo test --workspace --doc --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo fmt --all -- --check
 cargo check -p player-audio --target x86_64-pc-windows-msvc --locked
@@ -31,6 +32,8 @@ cargo check -p player-library --target x86_64-pc-windows-msvc --no-default-featu
 Фикстуры созданы локально через FFmpeg из собственного сигнала 997 Hz: [описание](../crates/player-audio/tests/fixtures/README.md). В файлах нет сторонней музыки. Проверен синтаксис всех frontend ES-модулей и native smoke через `node --check`.
 
 Сборка сообщает upstream future-incompatibility warning для `block v0.1.6` из macOS/media bindings. На текущем Rust тесты и Clippy с `-D warnings` проходят.
+
+Перед финальным коммитом 1 января 2027 все перечисленные команды повторены успешно. `actionlint v1.7.12` проверил workflow без замечаний, `git diff --check` и `node --check` для всех семи JS-файлов прошли. GitHub Actions checkout/setup-node/upload-artifact v7 и Tauri CLI 2.13.1 доступны. Игнорирование `.runtime/`, target, tooling, установщиков в artifacts/dist и временных файлов проверено через `git check-ignore`; отслеживаемых runtime-артефактов нет.
 
 ## Проверка живого приложения на Mac
 
@@ -62,15 +65,21 @@ Debug-only сценарий [native_smoke.js](../scripts/native_smoke.js) соз
 | `transport_probe` | Собственные WAV 48/44.1/48 kHz, repeated seeks, 15-band EQ, выбор output; достигнут третий трек, 2 stream opens, 0 underruns |
 | `throughput_probe` | В debug: 3 s SRC за ~0.870 s, 3 s DSP с 15 полосами за ~0.095 s; это локальная оценка throughput, не latency |
 
+При повторной предпубликационной проверке `audio_probe` и `transport_probe` снова прошли вне песочницы: соответственно 1 и 2 открытия stream, **0 underruns**, `error: None`. `audio_probe` прошёл все шесть форматов с FFT peak 0.4751; `transport_probe` после repeated seeks, 15-band EQ и смены output достиг третьего трека. Аудиодвижок и DSP в финальном коммите не менялись.
+
 ## Снимки и обзор дизайна
 
 [Снимки всех состояний](screenshots/) сохранены после финальных UI-исправлений. Большинство получены WKWebView snapshot: они показывают содержимое WebView и не включают нативные traffic lights. [native-window.png](screenshots/native-window.png) дополнительно снят macOS compositor только с собственного окна и включает нативную рамку/кнопки. Каждый снимок содержит embedded origin и JSON с происхождением.
+
+Свежий `.runtime/final/captures/native-window.png` просмотрен при подготовке релиза; его RGBA-пиксели совпадают с сохранённым `docs/screenshots/native-window.png`. Дополнительных UI-правок не потребовалось.
 
 Вердикт локального обзора: **ship**, область — показанные macOS-состояния и размеры. [Подробный обзор](DESIGN_REVIEW.md). Отдельные reviewer/documenter дважды не запустились из-за ошибки доступности модели; обзор и документация завершены локально по резервным инструкциям Impeccable. Независимое одобрение не заявляется. Web detector не запускался для нативного desktop-приложения.
 
 ## Windows и оставшиеся проверки
 
-MSVC target установлен; оба Rust-крейта проверены после финальных изменений. Для player-library отключён bundled SQLite, чтобы проверить Rust-часть без Windows C toolchain на Mac. Это не проверка Windows-линковки и установщиков. [GitHub Actions](../.github/workflows/build.yml) содержит полную сборку/тесты на Windows и macOS с выдачей `.exe`/`.msi`/`.dmg`; workflow ещё не запускался.
+MSVC target установлен; оба Rust-крейта проверены после финальных изменений. Для player-library отключён bundled SQLite, чтобы проверить Rust-часть без Windows C toolchain на Mac. Новый модуль `src-tauri/src/windows.rs` дополнительно прошёл `cargo check` и `cargo clippy -- -D warnings` для x86_64-pc-windows-msvc в изолированном harness внутри игнорируемой `.runtime/windows-api-check/`, который подключает сам исходный файл и windows-sys 0.61.2. Это проверка типов DWM API без линковки; полная Windows-сборка приложения и установщиков локально не выполнялась.
+
+[GitHub Actions](../.github/workflows/build.yml) содержит полную сборку/тесты на Windows и macOS с отдельной проверкой наличия `.exe`/`.msi`/`.dmg`; workflow ещё не запускался. Windows-код сначала применяет Acrylic, затем Mica как fallback, запрашивает DWMWCP_ROUND у обоих окон и сохраняет системные кнопки главного окна. Актуальные имена артефактов и инструкция для Windows — в [README](../README.md#windows-для-друга).
 
 Аппаратные медиаклавиши, Windows Mica/Acrylic, работа Windows audio device и подпись/notarization не проверены. Shared CoreAudio проверен на текущем output; WASAPI exclusive и ASIO не реализованы. Аппаратная end-to-end latency не измерялась. Длительный stress-test, очень большая пользовательская коллекция и все возможные варианты MP4 edit lists требуют отдельной проверки. Seek читает от начала трека и на длинных файлах может быть медленным.
 

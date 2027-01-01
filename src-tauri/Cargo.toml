@@ -26,6 +26,8 @@ lofty = "0.26"
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Graphics_Dwm"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
