@@ -8,15 +8,18 @@ import time
 
 root = Path(__file__).resolve().parent.parent
 mode = sys.argv[1] if len(sys.argv) > 1 else "audio"
-if mode not in {"audio", "regression"}:
-    raise SystemExit("Choose audio or regression")
+if mode not in {"audio", "regression", "beta"}:
+    raise SystemExit("Choose audio, regression or beta")
 data = root / ".runtime" / f"{mode}-smoke-{time.time_ns()}"
 data.mkdir(parents=True)
 env = os.environ.copy()
 env.update(LUMEN_DATA_DIR=str(data), LUMEN_SMOKE_TEST="1", TMPDIR=str(root / ".runtime/tmp"))
 env.pop("LUMEN_AUDIO_SMOKE", None)
+env.pop("LUMEN_BETA_SMOKE", None)
 if mode == "audio":
     env["LUMEN_AUDIO_SMOKE"] = "1"
+if mode == "beta":
+    env["LUMEN_BETA_SMOKE"] = "1"
 report_path = data / "smoke-report.json"
 print(f"Native {mode} smoke: {data}", flush=True)
 with (data / "application.log").open("w") as log:

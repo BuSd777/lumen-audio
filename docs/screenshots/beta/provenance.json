@@ -1,0 +1,101 @@
+{
+  "captured_on": "2027-01-01",
+  "capture_method": "Native Tauri WKWebView snapshot via python3 scripts/run_native_smoke.py beta",
+  "platform": "macOS aarch64, Retina 2x; main and Mini WebViews",
+  "source_run": ".runtime/beta-smoke-1798816521053040000",
+  "report": "../../beta-smoke-report.json",
+  "content": "Synthetic in-repository test tones, generated demo covers and authored LRC fixtures; no user or externally fetched music.",
+  "changes": "PNG captures copied byte-for-byte; review previews only are resized and ignored under .runtime.",
+  "captures": [
+    {
+      "file": "beta-album-panel.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "sha256": "3136c2d91106b4467039b16094fbee1b1487157f6c216c23e8526ab22ef69f42",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-album-panel.png"
+    },
+    {
+      "file": "beta-album.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "sha256": "4b1d38ae0f031c06ed7752a6bf13536ff7f464a0fb921c36a8884c424f73de29",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-album.png"
+    },
+    {
+      "file": "beta-lyrics.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "sha256": "c586b20adbe4e2215e9d927bf6cca67c89c5e81fdd9844226bbaa7d0b762349c",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-lyrics.png"
+    },
+    {
+      "file": "beta-mini.png",
+      "pixel_size": [
+        920,
+        224
+      ],
+      "sha256": "5982ca317ea0a33b12d81a7172a1612ba14928eafd466de456ff6e8f73024fa0",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-mini.png"
+    },
+    {
+      "file": "beta-minimum.png",
+      "pixel_size": [
+        1720,
+        1280
+      ],
+      "sha256": "bccd029d46c01ece260be0ce3aeb1e93f3bacd707274d34d6921fae95a101fd2",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-minimum.png"
+    },
+    {
+      "file": "beta-player-compact.png",
+      "pixel_size": [
+        3200,
+        1770
+      ],
+      "sha256": "07434f81be8d2bdc16c67d8da16ddacc0c567dac784c7cedad8ff5841f405505",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-player-compact.png"
+    },
+    {
+      "file": "beta-player-wide.png",
+      "pixel_size": [
+        3200,
+        1770
+      ],
+      "sha256": "b848b0c8280c538f73e08a0e4d88b1961df34d730dccc2162b2f2541e6a497ca",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-player-wide.png"
+    },
+    {
+      "file": "beta-settings-appearance.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "sha256": "f16bc3750f9c618d8017cc0485ea3c231cb6f6c4044ede65f4e583c4a44d1e17",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-settings-appearance.png"
+    },
+    {
+      "file": "beta-settings-audio.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "sha256": "3844570666896d357b949181728d3740a125f082097e518a5dbace85e90b0864",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-settings-audio.png"
+    },
+    {
+      "file": "beta-signal-path.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "sha256": "8ec63fd530e50fb4d370c7a2d5f593da30b44da20c1059570d0f563d9232ab51",
+      "source": ".runtime/beta-smoke-1798816521053040000/captures/beta-signal-path.png"
+    }
+  ]
+}

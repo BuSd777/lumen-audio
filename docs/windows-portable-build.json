@@ -1,0 +1,37 @@
+{
+  "validated_on": "2027-01-01",
+  "branch": "feat/musicbee-parity",
+  "wave_two_commit": "018b85a78d4c7fd0152343f5d82a26a44dad3a52",
+  "artifact": "dist-windows/Lumen-Audio-0.1.0-windows-x64-portable.zip",
+  "artifact_size_bytes": 447427736,
+  "artifact_sha256": "283ace6365c8e5dd62adbf60b4bd1a7567ec560f3d3ff34ff0f2e3b3a2936edd",
+  "executable": "Lumen-Audio-Portable.exe",
+  "executable_size_bytes": 24263168,
+  "executable_sha256": "7825832698d4beda6bed9f48a21d965a54a1f2177ab3dc1aaafc0b9d86597227",
+  "target": "x86_64-pc-windows-msvc",
+  "rust_toolchain": "1.100.0",
+  "build": "cargo-xwin release, MSVC SDK, bundled SQLite",
+  "webview2_fixed_version": "159.0.4402.78",
+  "runtime_source": {
+    "page": "https://developer.microsoft.com/en-us/microsoft-edge/webview2/",
+    "url": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/bedba21e-005c-4139-81c2-3d01146d4940/Microsoft.WebView2.FixedVersionRuntime.159.0.4402.78.x64.cab",
+    "cab_sha256": "d54077f554cd2c9091184320396a4264dc21507c21c5985b487287ab9840682a"
+  },
+  "zip_entries": 264,
+  "hashed_payload_files": 260,
+  "verification": {
+    "all_manifest_hashes_match": true,
+    "executable_matches_final_release_build": true,
+    "empty_data_directory": true,
+    "portable_flag": true,
+    "x64_pe": true,
+    "no_duplicate_or_traversing_paths": true
+  },
+  "runtime_acceptance": {
+    "macos_native_gui": "18/18 beta, 21/21 audio, 31/31 regression; zero underruns",
+    "windows_os": "not run",
+    "windows_appdata_write_trace": "not run; path selection covered by Rust tests",
+    "wasapi_hardware": "not run",
+    "live_lrclib": "not run; offline HTTP mock passed"
+  }
+}

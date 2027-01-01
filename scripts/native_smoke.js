@@ -10,7 +10,7 @@
  const watchdog=setTimeout(()=>{if(!done)save('Smoke harness exceeded 65 seconds at '+stage);},65000);
  try{
   await wait(()=>document.querySelector('#demo-load')||document.querySelector('.album-card'),'app ready');
-  document.querySelector('#theme').value='dark';document.querySelector('#theme').dispatchEvent(new Event('change',{bubbles:true}));
+  check(document.documentElement.dataset.theme==='dark','Default Dark Glass theme');
   const initial=await invoke('bootstrap');await invoke('set_dsp',{settings:{...initial.settings,bands:10,gains:Array(10).fill(0),frequencies:[],q:[],preamp_db:0,replay_gain:'off'}});
   if(document.querySelector('#demo-load'))document.querySelector('#demo-load').click();
   await wait(()=>document.querySelectorAll('.album-card').length===6,'demo collection');check(true,'Demo collection indexed through UI');
@@ -26,7 +26,7 @@
   const smartId=await invoke('save_smart_playlist',{name:'Smoke · rating ≥ 4',definition:{rule:{kind:'all',rules:[{kind:'compare',field:'rating',op:'ge',value:4}]},limit:100}});check((await invoke('bootstrap')).playlists.some(p=>p.id===smartId&&p.rules),'Dynamic smart playlist persisted');
   await wait(()=>document.querySelector('[data-view="library"]'),'navigation');document.querySelector('[data-view="library"]').click();await wait(()=>document.querySelector('.cover-button'),'return to albums');
   check((await invoke('bootstrap')).hotkey_status.includes('включены'),'Global shortcuts registered');
-  document.querySelector('.cover-button').click();await wait(async()=>(await invoke('get_status')).playing,'audio playing');
+  document.querySelector('.cover-button').click();await wait(()=>document.querySelector('#album-play-all'),'album revealed');document.querySelector('#album-play-all').click();await wait(async()=>(await invoke('get_status')).playing,'audio playing');
   await invoke('play_tracks',{ids:boot.tracks.map(t=>t.id),index:0});
   await wait(async()=>{const s=await invoke('get_status');return s.playing&&!s.buffering&&s.position>.15;},'playback primed');
   document.querySelector('[data-view="now"]').click();await wait(()=>document.querySelector('#spectrum'),'Now Playing');
@@ -45,7 +45,7 @@
   document.querySelector('#rg-mode').value='album';document.querySelector('#rg-mode').dispatchEvent(new Event('change',{bubbles:true}));await wait(async()=>(await invoke('bootstrap')).settings.replay_gain==='album','ReplayGain');check(true,'Album ReplayGain');
   const queuedBefore=(await invoke('bootstrap')).queue.length;await invoke('enqueue',{ids:[boot.tracks[0].id],next:false});check((await invoke('bootstrap')).queue.length===queuedBefore+1,'Enqueue appends natively');await invoke('enqueue',{ids:[boot.tracks[1].id],next:true});check((await invoke('bootstrap')).queue[(await invoke('get_status')).index+1].id===boot.tracks[1].id,'Play Next preserves current item');await invoke('edit_queue',{ids:boot.tracks.map(t=>t.id),index:0});await wait(async()=>!(await invoke('get_status')).buffering,'queue restored');
   document.querySelector('#eq-close').click();document.querySelector('#queue-open').click();await wait(()=>document.querySelectorAll('.queue-item').length===6,'queue');await capture('queue');document.querySelector('#queue-close').click();
-  const theme=document.querySelector('#theme');theme.value='light';theme.dispatchEvent(new Event('change',{bubbles:true}));await tick();await capture('light-glass');theme.value='clear';theme.dispatchEvent(new Event('change',{bubbles:true}));await tick();await capture('clear-glass');theme.value='dark';theme.dispatchEvent(new Event('change',{bubbles:true}));
+  document.querySelector('#settings-open').click();await wait(()=>document.querySelector('#theme'),'theme in settings');document.querySelector('[data-settings-tab="appearance"]').click();const theme=document.querySelector('#theme');theme.value='light';theme.dispatchEvent(new Event('change',{bubbles:true}));await tick();await capture('light-glass');theme.value='clear';theme.dispatchEvent(new Event('change',{bubbles:true}));await tick();await capture('clear-glass');theme.value='dark';theme.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('[data-view="now"]').click();
   const t0=performance.now(),n0=fftEvents;await new Promise(r=>setTimeout(r,2000));const fps=(fftEvents-n0)*1000/(performance.now()-t0);checks.push({label:'FFT events per second (target 60)',value:fps,ok:fps>=50});await unlisten();
   document.querySelector('#mini-open').click();await wait(async()=>window.__TAURI__.webviewWindow.getAllWebviewWindows().then(ws=>ws.some(w=>w.label==='mini')),'mini window');await new Promise(r=>setTimeout(r,700));
   const mini=(await window.__TAURI__.webviewWindow.getAllWebviewWindows()).find(w=>w.label==='mini');check(Boolean(mini),'Separate mini window created');

@@ -57,7 +57,9 @@ jobs:
       - name: Rust formatting
         run: cargo fmt --all -- --check
       - name: Audio interface tests
-        run: node --test scripts/audio_ui.test.mjs
+        run: node --test scripts/audio_ui.test.mjs scripts/beta_ui.test.mjs
+      - name: Portable packaging tests
+        run: python scripts/test_portable.py
       - name: Tests
         run: cargo test --workspace --all-targets --locked
       - name: Documentation tests
@@ -66,6 +68,24 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Build application and installers
         run: npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --ci --target ${{ matrix.target }} --bundles "${{ matrix.bundles }}" -- --locked
+      - name: Build Windows portable ZIP with fixed WebView2
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $runtime = (python scripts/download_webview2.py target/portable-webview2 | Select-Object -Last 1)
+          if ($LASTEXITCODE -ne 0) { throw "Fixed WebView2 download failed" }
+          python scripts/package_portable.py --exe target/${{ matrix.target }}/release/lumen-audio.exe --webview2 "$runtime" --output dist-windows/Lumen-Audio-windows-x64-portable.zip
+          if ($LASTEXITCODE -ne 0) { throw "Portable packaging failed" }
+      - name: Upload Windows portable ZIP
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Lumen-Audio-windows-x64-portable
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            dist-windows/*portable.zip
+            dist-windows/*portable.zip.sha256
       - name: Upload Windows EXE installer
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v7

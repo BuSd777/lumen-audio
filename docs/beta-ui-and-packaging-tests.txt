@@ -1,0 +1,20 @@
+node --test scripts/audio_ui.test.mjs scripts/beta_ui.test.mjs
+✔ loudness preview distinguishes silence, missing data and measured zero (0.561709ms)
+✔ converter keeps queued and running jobs cancellable (0.081791ms)
+✔ album identity and disc order preserve every track without random playback (28.312292ms)
+✔ lyrics seek backwards, fractional timestamps and blank intervals (0.162208ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 306.135209
+
+python3 scripts/test_portable.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.630s
+
+OK

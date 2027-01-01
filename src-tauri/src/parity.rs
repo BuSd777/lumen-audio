@@ -14,10 +14,40 @@ pub struct Preferences {
     pub external_decoder: Option<PathBuf>,
     pub auto_dj: Option<SmartDefinition>,
     pub hotkeys: crate::shortcuts::Hotkeys,
+    pub appearance: Appearance,
+    pub startup: crate::session::Startup,
+    pub output_device: Option<String>,
+    pub online_lyrics: bool,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Appearance {
+    pub theme: String,
+    pub adaptive_cover: bool,
+    pub compact_player: bool,
+    pub right_panel: bool,
+    pub hidden_tabs: Vec<String>,
+}
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            theme: "dark".into(),
+            adaptive_cover: true,
+            compact_player: true,
+            right_panel: false,
+            hidden_tabs: vec![],
+        }
+    }
 }
 #[tauri::command]
 pub fn set_preferences(preferences: Preferences, app: tauri::AppHandle) -> CommandResult<()> {
     preferences.output.validate().map_err(error)?;
+    if !matches!(
+        preferences.appearance.theme.as_str(),
+        "dark" | "light" | "clear"
+    ) {
+        return Err("Unknown theme".into());
+    }
     player_audio::decoder::set_external_decoder(preferences.external_decoder.clone())
         .map_err(error)?;
     if let Some(r) = &preferences.auto_dj {
@@ -30,6 +60,12 @@ pub fn set_preferences(preferences: Preferences, app: tauri::AppHandle) -> Comma
     }
     let state = app.state::<AppState>();
     let old = state.preferences.lock().unwrap().clone();
+    if old.output_device != preferences.output_device {
+        state
+            .engine
+            .set_device(preferences.output_device.clone())
+            .map_err(error)?;
+    }
     if old.hotkeys != preferences.hotkeys {
         crate::shortcuts::register(&app, &preferences.hotkeys).map_err(error)?;
     }
@@ -149,7 +185,60 @@ pub async fn get_lyrics(
             .tracks("")
             .map_err(error)?;
         let t = tracks.iter().find(|t| t.id == id).ok_or("Unknown track")?;
-        player_library::lyrics::load(Path::new(&t.path), t.lyrics.as_deref()).map_err(error)
+        let mut lyrics = player_library::lyrics::load(Path::new(&t.path), t.lyrics.as_deref())
+            .unwrap_or_else(|_| {
+                player_library::lyrics::parse_lrc(t.lyrics.as_deref().unwrap_or(""))
+            });
+        if lyrics.synchronized {
+            return Ok(lyrics);
+        }
+        let state = app.state::<AppState>();
+        if !state.preferences.lock().unwrap().online_lyrics {
+            return Ok(lyrics);
+        }
+        use std::hash::{Hash, Hasher};
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        (&t.title, &t.artist, &t.album, t.duration.to_bits()).hash(&mut hash);
+        let cache = state
+            .data
+            .join("lyrics-cache")
+            .join(format!("{:016x}.json", hash.finish()));
+        if let Ok(bytes) = std::fs::read(&cache)
+            && bytes.len() <= 2_000_000
+            && let Ok(cached) = serde_json::from_slice::<player_library::lyrics::Lyrics>(&bytes)
+        {
+            return Ok(cached);
+        }
+        match player_library::lrclib::lookup(
+            player_library::lrclib::ENDPOINT,
+            &player_library::lrclib::Query {
+                title: &t.title,
+                artist: &t.artist,
+                album: &t.album,
+                duration: t.duration,
+            },
+        ) {
+            Ok(Some(found)) => {
+                if found.synchronized || lyrics.plain.is_empty() {
+                    lyrics = found;
+                }
+                if let Some(parent) = cache.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                if let Ok(bytes) = serde_json::to_vec(&lyrics) {
+                    let _ = std::fs::write(cache, bytes);
+                }
+            }
+            Ok(None) => {}
+            Err(e) => {
+                log::info!("LRCLIB unavailable: {e}");
+                if lyrics.plain.is_empty() {
+                    lyrics.source =
+                        "LRCLIB недоступен · добавьте .lrc или повторите поиск позже".into();
+                }
+            }
+        }
+        Ok(lyrics)
     })
     .await
     .map_err(error)?

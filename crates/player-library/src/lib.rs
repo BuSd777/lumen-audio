@@ -2,7 +2,9 @@ pub mod convert;
 pub mod cue;
 pub mod import;
 pub mod loudness;
+pub mod lrclib;
 pub mod lyrics;
+mod palette;
 pub mod rules;
 pub mod tags;
 pub mod watch;
@@ -110,6 +112,7 @@ impl Library {
         }
         fs::create_dir_all(cache)?;
         let connection = Connection::open(database)?;
+        let old_version: u32 = connection.query_row("PRAGMA user_version", [], |r| r.get(0))?;
         connection.busy_timeout(std::time::Duration::from_secs(5))?;
         connection.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
             CREATE TABLE IF NOT EXISTS tracks(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, modified INTEGER NOT NULL, size INTEGER NOT NULL, metadata TEXT NOT NULL, search_text TEXT NOT NULL, favorite INTEGER NOT NULL DEFAULT 0);
@@ -125,7 +128,10 @@ impl Library {
             CREATE INDEX IF NOT EXISTS track_genre ON tracks(json_extract(metadata,'$.genre'));
             CREATE INDEX IF NOT EXISTS track_album ON tracks(json_extract(metadata,'$.album'));
             UPDATE tracks SET modified=-1 WHERE json_type(metadata,'$.genre') IS NULL OR json_type(metadata,'$.bitrate') IS NULL;
-            PRAGMA user_version=2;")?;
+            PRAGMA user_version=3;")?;
+        if old_version < 3 {
+            connection.execute("UPDATE tracks SET modified=-1", [])?;
+        }
         connection.create_scalar_function(
             "unicode_lower",
             1,
@@ -604,31 +610,7 @@ fn cache_cover(bytes: &[u8], cache: &Path) -> Result<(String, [u8; 3])> {
     limits.max_alloc = Some(128 * 1024 * 1024);
     reader.limits(limits);
     let picture = reader.decode()?.thumbnail(640, 640).to_rgb8();
-    let tiny = image::imageops::resize(&picture, 24, 24, image::imageops::FilterType::Triangle);
-    // Saturated mid-tone bucket avoids a white/black border dominating the ambience.
-    let mut buckets = [(0_u64, [0_u64; 3]); 36];
-    for p in tiny.pixels() {
-        let max = *p.0.iter().max().unwrap() as f32;
-        let min = *p.0.iter().min().unwrap() as f32;
-        let weight = ((max - min).max(12.)
-            * (1. - ((max + min) * 0.5 - 128.).abs() / 160.).max(0.05)) as u64;
-        let hue = if max == min {
-            0.
-        } else if max == p[0] as f32 {
-            ((p[1] as f32 - p[2] as f32) / (max - min)).rem_euclid(6.)
-        } else if max == p[1] as f32 {
-            (p[2] as f32 - p[0] as f32) / (max - min) + 2.
-        } else {
-            (p[0] as f32 - p[1] as f32) / (max - min) + 4.
-        };
-        let bucket = &mut buckets[((hue * 6.) as usize).min(35)];
-        bucket.0 += weight;
-        for i in 0..3 {
-            bucket.1[i] += p[i] as u64 * weight;
-        }
-    }
-    let (weight, sum) = buckets.iter().max_by_key(|b| b.0).context("Empty cover")?;
-    let color = std::array::from_fn(|i| (sum[i] / (*weight).max(1)) as u8);
+    let color = palette::dominant(&picture);
     let mut hash = DefaultHasher::new();
     bytes.hash(&mut hash);
     let name = format!("{:016x}.jpg", hash.finish());

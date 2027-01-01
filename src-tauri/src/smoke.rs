@@ -8,6 +8,49 @@ fn require_smoke() -> CommandResult<()> {
     }
 }
 #[tauri::command]
+pub fn smoke_beta_fixture(app: tauri::AppHandle) -> CommandResult<()> {
+    require_smoke()?;
+    use lofty::{
+        file::TaggedFileExt,
+        prelude::{Accessor, TagExt},
+    };
+    let state = app.state::<AppState>();
+    let track = state
+        .library
+        .lock()
+        .unwrap()
+        .tracks("")
+        .map_err(error)?
+        .into_iter()
+        .find(|t| t.album == "Afterlight")
+        .ok_or("Load demo first")?;
+    let root = state.data.join("beta-fixture");
+    std::fs::create_dir_all(&root).map_err(error)?;
+    for number in [2, 3] {
+        let path = root.join(format!("Reference {number}.wav"));
+        std::fs::copy(&track.path, &path).map_err(error)?;
+        let file = lofty::read_from_path(&path).map_err(error)?;
+        let mut tag = file.primary_tag().ok_or("No fixture tag")?.clone();
+        tag.set_track(number);
+        tag.set_title(format!("Reference {:02} · quiet test", number + 5));
+        tag.save_to_path(path, lofty::config::WriteOptions::default())
+            .map_err(error)?;
+    }
+    let report = state.library.lock().unwrap().scan(&root).map_err(error)?;
+    if !report.errors.is_empty() {
+        return Err(report.errors.join("\n"));
+    }
+    let _ = app.emit("library-changed", ());
+    Ok(())
+}
+#[tauri::command]
+pub fn smoke_mini_status(app: tauri::AppHandle) -> CommandResult<serde_json::Value> {
+    require_smoke()?;
+    Ok(
+        serde_json::json!({"ready":crate::mini::is_ready(&app),"main_visible":app.get_webview_window("main").is_some_and(|w|w.is_visible().unwrap_or(false)),"mini_visible":app.get_webview_window("mini").is_some_and(|w|w.is_visible().unwrap_or(false))}),
+    )
+}
+#[tauri::command]
 pub fn smoke_audio_fixture(app: tauri::AppHandle) -> CommandResult<serde_json::Value> {
     require_smoke()?;
     let state = app.state::<AppState>();

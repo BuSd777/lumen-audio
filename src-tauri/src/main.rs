@@ -1,8 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_paths;
 mod audio_tools;
 mod demo;
+mod diagnostics;
+mod mini;
 mod parity;
+mod session;
 mod shortcuts;
 mod smoke;
 #[cfg(target_os = "windows")]
@@ -34,6 +38,7 @@ struct AppState {
     queue: Mutex<Vec<Track>>,
     settings: Mutex<DspSettings>,
     data: PathBuf,
+    portable: bool,
     native_effect: Mutex<String>,
     media: Mutex<Option<MediaControls>>,
     running: Arc<AtomicBool>,
@@ -59,6 +64,8 @@ struct Bootstrap {
     preferences: parity::Preferences,
     watch_status: String,
     hotkey_status: String,
+    data_directory: String,
+    portable: bool,
 }
 #[tauri::command]
 fn bootstrap(state: State<AppState>) -> CommandResult<Bootstrap> {
@@ -75,6 +82,8 @@ fn bootstrap(state: State<AppState>) -> CommandResult<Bootstrap> {
         preferences: state.preferences.lock().unwrap().clone(),
         watch_status: state.watch_status.lock().unwrap().clone(),
         hotkey_status: state.hotkey_status.lock().unwrap().clone(),
+        data_directory: state.data.to_string_lossy().into_owned(),
+        portable: state.portable,
     })
 }
 #[tauri::command]
@@ -404,7 +413,7 @@ fn apply_backdrop(window: &tauri::WebviewWindow) -> String {
         if let Ok(hwnd) = window.hwnd()
             && let Err(result) = windows::round_corners(hwnd.0)
         {
-            eprintln!("Windows rounded corners unavailable: HRESULT {result:#010x}");
+            log::warn!("Windows rounded corners unavailable: HRESULT {result:#010x}");
         }
         if window_vibrancy::apply_acrylic(window, Some((22, 26, 38, 175))).is_ok() {
             return "Windows Acrylic".into();
@@ -414,40 +423,6 @@ fn apply_backdrop(window: &tauri::WebviewWindow) -> String {
         }
     }
     "CSS Glass".into()
-}
-#[tauri::command]
-fn mini_player(app: tauri::AppHandle) -> CommandResult<()> {
-    if let Some(window) = app.get_webview_window("mini") {
-        window.show().map_err(error)?;
-        window.set_focus().map_err(error)?;
-    } else {
-        let window = WebviewWindowBuilder::new(&app, "mini", WebviewUrl::App("mini.html".into()))
-            .title("Lumen Mini")
-            .inner_size(460., 112.)
-            .resizable(false)
-            .decorations(false)
-            .transparent(true)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .build()
-            .map_err(error)?;
-        apply_backdrop(&window);
-    }
-    if let Some(main) = app.get_webview_window("main") {
-        main.hide().map_err(error)?;
-    }
-    Ok(())
-}
-#[tauri::command]
-fn restore_player(app: tauri::AppHandle) -> CommandResult<()> {
-    if let Some(main) = app.get_webview_window("main") {
-        main.show().map_err(error)?;
-        main.set_focus().map_err(error)?;
-    }
-    if let Some(mini) = app.get_webview_window("mini") {
-        mini.hide().map_err(error)?;
-    }
-    Ok(())
 }
 fn setup_media(app: &tauri::AppHandle) {
     #[cfg(target_os = "windows")]
@@ -528,6 +503,11 @@ fn start_events(app: tauri::AppHandle) {
                     }
                 });
             }
+            if tick % 240 == 0
+                && let Err(e) = session::save(&state)
+            {
+                log::warn!("Session save: {e}");
+            }
             tick += 1;
             deadline += interval;
             let now = Instant::now();
@@ -539,7 +519,22 @@ fn start_events(app: tauri::AppHandle) {
     });
 }
 fn main() {
+    #[cfg(target_os = "windows")]
+    if let Ok(executable) = std::env::current_exe()
+        && let Some(parent) = executable.parent()
+        && parent.join("WebView2/msedgewebview2.exe").is_file()
+    {
+        // Before Tauri, Tokio, media, logger or any application threads exist.
+        // WebView2 reads this process-local value when creating its environment.
+        unsafe {
+            std::env::set_var(
+                "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER",
+                parent.join("WebView2"),
+            );
+        }
+    }
     let app = tauri::Builder::default()
+        .manage(mini::MiniState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(shortcuts::plugin())
         .on_page_load(|webview, payload| {
@@ -548,7 +543,9 @@ fn main() {
                 && webview.label() == "main"
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
             {
-                let script = if std::env::var_os("LUMEN_AUDIO_SMOKE").is_some() {
+                let script = if std::env::var_os("LUMEN_BETA_SMOKE").is_some() {
+                    include_str!("../../scripts/beta_native_smoke.js")
+                } else if std::env::var_os("LUMEN_AUDIO_SMOKE").is_some() {
                     include_str!("../../scripts/audio_native_smoke.js")
                 } else {
                     include_str!("../../scripts/native_smoke.js")
@@ -577,6 +574,8 @@ fn main() {
             smoke::smoke_window_number,
             smoke::smoke_audio_fixture,
             smoke::smoke_autoeq,
+            smoke::smoke_beta_fixture,
+            smoke::smoke_mini_status,
             bootstrap,
             get_status,
             search_tracks,
@@ -594,8 +593,9 @@ fn main() {
             favorite,
             save_playlist,
             import_file,
-            mini_player,
-            restore_player,
+            mini::mini_player,
+            mini::mini_ready,
+            mini::restore_player,
             parity::set_preferences,
             parity::smart_preview,
             parity::save_smart_playlist,
@@ -614,10 +614,19 @@ fn main() {
             parity::theater_mode
         ])
         .setup(|app| {
-            let data = std::env::var_os("LUMEN_DATA_DIR")
-                .map(PathBuf::from)
-                .unwrap_or(app.path().app_data_dir()?);
-            std::fs::create_dir_all(&data)?;
+            let paths = app_paths::resolve(
+                &std::env::current_exe()?,
+                std::env::var("LUMEN_PORTABLE").ok().as_deref(),
+                std::env::var_os("LUMEN_DATA_DIR").map(PathBuf::from),
+                || Ok(app.path().app_data_dir()?),
+            )?;
+            let data = paths.data;
+            diagnostics::init(&data)?;
+            log::info!("Starting Lumen; portable={}", paths.portable);
+            let builder = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?;
+            #[cfg(target_os = "windows")]
+            let builder = builder.data_directory(data.join("webview"));
+            let window = builder.build()?;
             let library = Library::open(&data.join("library.db"), &data.join("cover-cache"))?;
             let settings = std::fs::read(data.join("dsp.json"))
                 .ok()
@@ -633,7 +642,7 @@ fn main() {
                 .unwrap_or_default();
             engine.set_output_options(&preferences.output)?;
             player_audio::decoder::set_external_decoder(preferences.external_decoder.clone())?;
-            let window = app.get_webview_window("main").context("Main window")?;
+            engine.set_device(preferences.output_device.clone())?;
             let effect = apply_backdrop(&window);
             app.manage(AppState {
                 library: Mutex::new(library),
@@ -641,6 +650,7 @@ fn main() {
                 queue: Mutex::new(vec![]),
                 settings: Mutex::new(settings),
                 data,
+                portable: paths.portable,
                 native_effect: Mutex::new(effect),
                 media: Mutex::new(None),
                 running: Arc::new(AtomicBool::new(true)),
@@ -653,6 +663,9 @@ fn main() {
             setup_media(app.handle());
             shortcuts::setup(app.handle());
             parity::start_library_services(app.handle().clone());
+            if let Err(e) = session::restore(app.handle()) {
+                log::warn!("Session restore: {e}");
+            }
             start_events(app.handle().clone());
             Ok(())
         })
@@ -661,6 +674,9 @@ fn main() {
     app.run(|handle, event| {
         if let tauri::RunEvent::Exit = event {
             let state = handle.state::<AppState>();
+            if let Err(e) = session::save(&state) {
+                log::warn!("Session save on exit: {e}");
+            }
             state.running.store(false, Ordering::Relaxed);
             state.engine.shutdown();
         }

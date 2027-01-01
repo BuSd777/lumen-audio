@@ -1,9 +1,10 @@
 use anyhow::{Result, ensure};
 use lofty::{
-    config::ParsingMode,
-    file::TaggedFileExt,
+    config::{ParseOptions, ParsingMode},
+    file::{AudioFile, FileType, TaggedFileExt},
     id3::v2::{Frame, Id3v2Tag, SynchronizedTextFrame, TimestampFormat},
-    tag::TagType,
+    mpeg::{Layer, MpegFile, MpegVersion},
+    tag::{ItemKey, TagType},
 };
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
@@ -19,6 +20,18 @@ pub struct Lyrics {
     pub lines: Vec<Line>,
     pub plain: String,
     pub synchronized: bool,
+}
+fn mpeg_timing(path: &Path) -> Option<(u64, u64)> {
+    let mut input = fs::File::open(path).ok()?;
+    let file = MpegFile::read_from(&mut input, ParseOptions::new().read_tags(false)).ok()?;
+    let p = file.properties();
+    let samples = match (p.layer(), p.version()) {
+        (Layer::Layer1, _) => 384,
+        (Layer::Layer2, _) | (Layer::Layer3, MpegVersion::V1) => 1152,
+        (Layer::Layer3, MpegVersion::V2 | MpegVersion::V2_5) => 576,
+        _ => return None,
+    };
+    (p.sample_rate() > 0).then_some((samples, u64::from(p.sample_rate())))
 }
 pub fn parse_lrc(text: &str) -> Lyrics {
     let mut lines = vec![];
@@ -77,7 +90,25 @@ pub fn parse_lrc(text: &str) -> Lyrics {
     }
 }
 pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
-    let sidecar = path.with_extension("lrc");
+    let mut sidecar = path.with_extension("lrc");
+    if !sidecar.is_file()
+        && let Some(parent) = path.parent()
+    {
+        // Case-sensitive macOS volumes should also find TRACK.LRC.
+        if let Ok(entries) = fs::read_dir(parent) {
+            let wanted = sidecar
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_lowercase();
+            if let Some(found) = entries
+                .flatten()
+                .find(|e| e.file_name().to_string_lossy().to_lowercase() == wanted)
+            {
+                sidecar = found.path();
+            }
+        }
+    }
     if sidecar.is_file() {
         ensure!(fs::metadata(&sidecar)?.len() <= 2_000_000, "LRC too large");
         let mut l = parse_lrc(&fs::read_to_string(sidecar)?);
@@ -91,18 +122,31 @@ pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
             if let Frame::Binary(b) = f
                 && b.id().as_str() == "SYLT"
             {
-                let sylt =
-                    SynchronizedTextFrame::parse(&b.data, ParsingMode::BestAttempt, b.flags())?;
-                if sylt.timestamp_format == TimestampFormat::MS {
+                let Ok(sylt) =
+                    SynchronizedTextFrame::parse(&b.data, ParsingMode::BestAttempt, b.flags())
+                else {
+                    continue;
+                };
+                let timing = match sylt.timestamp_format {
+                    TimestampFormat::MS => Some((1, 1000)),
+                    TimestampFormat::MPEG if file.file_type() == FileType::Mpeg => {
+                        mpeg_timing(path)
+                    }
+                    _ => None,
+                };
+                if let Some((samples, rate)) = timing {
                     let mut lines: Vec<_> = sylt
                         .content
                         .into_iter()
                         .map(|(at, text)| Line {
-                            at_ms: i64::from(at),
+                            at_ms: ((u64::from(at) * samples * 1000 + rate / 2) / rate) as i64,
                             text,
                         })
                         .collect();
                     lines.sort_by_key(|l| l.at_ms);
+                    if lines.is_empty() {
+                        continue;
+                    }
                     return Ok(Lyrics {
                         source: "SYLT".into(),
                         plain: lines
@@ -117,9 +161,49 @@ pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
             }
         }
     }
-    let mut l = parse_lrc(embedded.unwrap_or(""));
-    l.source = "Теги USLT / Lyrics".into();
-    Ok(l)
+    let mut fallback = Lyrics::default();
+    if let Some(tag) = file.tag(TagType::VorbisComments) {
+        let native: lofty::ogg::tag::VorbisComments = tag.clone().into();
+        for key in ["SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS"] {
+            for text in native.get_all(key) {
+                let mut lyrics = parse_lrc(text);
+                lyrics.source = format!("Vorbis {key}");
+                if lyrics.synchronized {
+                    return Ok(lyrics);
+                }
+                if fallback.plain.is_empty() {
+                    fallback = lyrics;
+                }
+            }
+        }
+    }
+    for tag in file.tags() {
+        for item in tag.items() {
+            let key = item.key();
+            let accepted = matches!(&key, ItemKey::Lyrics | ItemKey::UnsyncLyrics);
+            if accepted && let Some(text) = item.value().text() {
+                let mut lyrics = parse_lrc(text);
+                lyrics.source = match tag.tag_type() {
+                    TagType::Id3v2 => "ID3v2 USLT",
+                    TagType::VorbisComments => "Vorbis LYRICS / SYNCEDLYRICS",
+                    TagType::Mp4Ilst => "MP4 ©lyr",
+                    _ => "Встроенный текст",
+                }
+                .into();
+                if lyrics.synchronized {
+                    return Ok(lyrics);
+                }
+                if fallback.plain.is_empty() {
+                    fallback = lyrics;
+                }
+            }
+        }
+    }
+    if fallback.plain.is_empty() {
+        fallback = parse_lrc(embedded.unwrap_or(""));
+        fallback.source = "Теги USLT / Lyrics".into();
+    }
+    Ok(fallback)
 }
 pub fn active_line(lines: &[Line], position_ms: i64) -> Option<usize> {
     lines

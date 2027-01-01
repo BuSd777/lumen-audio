@@ -2,7 +2,7 @@
 
 Дата среза: **1 января 2027**, Asia/Tomsk. Ветка `feat/musicbee-parity` создана от `main` (`aeef922`, стабильный 0.1.0). Это развитие независимого Rust + Tauri плеера под MIT. Релиз 0.1.0 на `main` не изменён.
 
-**Функциональная готовность по этой матрице: 50.6% (45.5/90 баллов); вход этого этапа: 44.4% (40/90, 92ea765); до ветки: 23.9% (21.5/90).**
+**Функциональная готовность по этой матрице: 52.2% (47/90 баллов); Волна 2: 50.6% (45.5/90, 018b85a); вход аудиоэтапа: 44.4% (40/90, 92ea765); до ветки: 23.9% (21.5/90).**
 
 Это оценка **охвата функций**, а не процент восстановленного исходного кода, качества звука или доказанного совпадения с MusicBee. PCM, UI и драйверы MusicBee в этой работе не запускались и не сравнивались A/B. Утверждение «всё 1-в-1» было бы неверным. Волна 1 существенно реализована, но её приёмка остаётся частичной: нет измеренного профиля realme Buds Air 8 Pro, сертификации bit-perfect и аппаратного Windows-прогона.
 
@@ -22,7 +22,7 @@
 Пересчитать числа можно из этого файла без сети:
 
 ```sh
-python3 - <<'PY'
+cd /Users/ila/Dev/liquid-player && python3 - <<'PY'
 import re
 from pathlib import Path
 rows = re.findall(r'^\| ([A-H]\d{2}) \|.*?\| (0(?:\.5)?|1) \| (0(?:\.5)?|1) \|', Path('PARITY_MATRIX.md').read_text(), re.M)
@@ -84,7 +84,7 @@ PY
 | B03 | Изменения offline и перенесённые файлы | 0 | 0.5 | В1: scan после подписки, dev/inode или Windows file index, сохранение ID/статистики; перенос между томами не узнаётся |
 | B04 | Мгновенный поиск по метаданным | 1 | 1 | Есть: UI debounce 120 ms, Unicode lower; В2: FTS/виртуализация и большой нагрузочный корпус |
 | B05 | Column Browser Жанр → Артист → Альбом | 0 | 1 | В1: каскад и общий поиск; фиксированные три колонки, single-select |
-| B06 | Альбомы / исполнители / избранное | 1 | 1 | Есть; обложки и группировка локальной библиотеки |
+| B06 | Альбомы / исполнители / избранное | 1 | 1 | Бета: обложка раскрывает полный список disc/track, duration, Play Album/per-track/current; артист → альбомы → треки; unit + native smoke |
 | B07 | Умные правила AND / OR | 0 | 1 | В1: жанр/артист/альбом/title/year/format/bitrate/rating/play/skip/date/duration, вложенные группы |
 | B08 | Динамические умные плейлисты | 0 | 1 | В1: в БД хранится правило; результат пересчитывается, не фиксированный список ID |
 | B09 | Рейтинг 0–5 | 0 | 1 | В1: целые звёзды в SQLite; перенос рейтинга в файловые теги — В2 |
@@ -126,7 +126,7 @@ PY
 | D06 | Экспорт M3U / M3U8 / PLS | 0 | 1 | В1: UTF-8, absolute paths, no-overwrite; URL playlists и legacy encodings — В2 |
 | D07 | Управление сохранёнными плейлистами | 0.5 | 0.5 | Есть создание/прослушивание; В2: rename/delete/folders и полный редактор сохранённого списка |
 | D08 | Stop after current / sleep / automation | 0 | 0 | В2: не выдавать pause за полноценный планировщик |
-| D09 | Восстановление queue/session после выхода | 0 | 0 | В2: DSP/preferences сохраняются, очередь и позиция — нет |
+| D09 | Восстановление queue/session после выхода | 0 | 1 | Бета: очередь с повторами, текущий ID и позиция в session.json; Nothing / Resume с начала / Restore Position в паузе; unit tests |
 
 ### Тексты
 
@@ -134,11 +134,11 @@ PY
 
 | ID | Возможность | 0.1.0 | Сейчас | Волна / фактический результат и остаток |
 |---|---|---:|---:|---|
-| E01 | Embedded USLT / Lyrics | 1 | 1 | Чтение и показ обычного текста |
-| E02 | Синхронный sidecar LRC | 0 | 1 | В1: multi timestamps, offset, подсветка, click-to-seek; текст следует audible position |
-| E03 | Embedded SYLT | 0 | 0.5 | В1: millisecond timestamps; MPEG-frame timestamp mapping — В2 |
+| E01 | Embedded USLT / Lyrics | 1 | 1 | Бета: прямое Lofty-чтение USLT/LRC, FLAC/Vorbis LYRICS/SYNCEDLYRICS, MP4 ©lyr, независимо от кэша индекса; реальные tagged fixtures |
+| E02 | Синхронный sidecar LRC | 0 | 1 | LRC/.LRC, multi timestamps, offset, highlight, click-to-seek и автоскролл; оба lyrics view следуют audible position |
+| E03 | Embedded SYLT | 0 | 1 | Бета: MS и MPEG-frame timestamps через native layer/version/sample rate; реальные MP3-tag fixtures |
 | E04 | Редактирование lyrics | 0 | 0.5 | В1: обычный/LRC текст в тегах; В2: timeline editor и запись SYLT |
-| E05 | Online lyrics providers | 0 | 0 | В2: локальная панель не загружает тексты из сети |
+| E05 | Online lyrics providers | 0 | 0.5 | Бета: LRCLIB exact/search, identity/duration matching, bounded requests, cache; offline HTTP mock. Живой LRCLIB не проверен |
 
 ### Окно, визуализация и управление
 
@@ -147,12 +147,12 @@ PY
 | ID | Возможность | 0.1.0 | Сейчас | Волна / фактический результат и остаток |
 |---|---|---:|---:|---|
 | F01 | Основное окно / локальные клавиши | 1 | 1 | Space, Cmd/Ctrl K, Cmd/Ctrl ←/→, Escape; Windows caption controls сохранены |
-| F02 | Mini-Player | 1 | 1 | Отдельное 460×112 окно поверх остальных, возврат в основное |
+| F02 | Mini-Player | 1 | 0.5 | Бета: async IPC/spawn_blocking, ready handshake, reuse, native close recovery/watchdog; state test и macOS cycles. Windows UI runtime не проверен |
 | F03 | Theater / Cover Fullscreen | 0 | 1 | В1: native fullscreen, обложка/спектр/текст и transport, выход Escape |
 | F04 | FFT / визуализация реального output | 1 | 1 | FFT2048 / 96 bins, bars/wave, целевые 60 events/s; не весь набор MusicBee visualizer plugins |
 | F05 | Глобальные настраиваемые хоткеи | 0 | 0.5 | В1: Play/Pause/Next/Previous, native registration и rollback; В2: все действия и физическая проверка Windows |
 | F06 | Системные медиаклавиши / Now Playing / SMTC | 0.5 | 0.5 | Souvlaki интеграция сохранена; MSVC проверен, физические клавиши/Windows session не проверены |
-| F07 | Оформление / пользовательские layouts/skins | 0.5 | 0.5 | Dark/Light/Clear и native effects есть; редактор layout/скины MusicBee — В2 |
+| F07 | Оформление / пользовательские layouts/skins | 0.5 | 0.5 | Бета: тема в Настройках, Compact/Wide bar, optional queue+lyrics, nav tabs, adaptive cover; редактора MusicBee skins нет |
 | F08 | Tray / notifications / desktop widgets | 0 | 0 | В2: Mini-Player не заменяет весь набор |
 
 ### Форматы, CD, конвертер, устройства
@@ -213,17 +213,36 @@ WASAPI Exclusive живёт на собственном MTA thread с negotiatio
 
 Теги пишутся через собственный sibling staging-файл с повторным чтением, sync и сохранением оригинала `имя.lumen-<nonce>.bak`. Массовая операция имеет результат по каждому файлу, не обещает атомарность всей партии. Организация файлов требует preview/apply, не заменяет коллизии, переносит `.lrc`, сохраняет ID; ошибка БД возвращает файлы назад. Полный crash-recovery journal и перенос между томами — В2.
 
-Реализация: [engine/DSP](crates/player-audio/src/), [library/rules/watch/tags/lyrics](crates/player-library/src/), [Tauri-команды](src-tauri/src/parity.rs), [хоткеи](src-tauri/src/shortcuts.rs), [UI](frontend/js/parity.js). Настройки сохраняются в `dsp.json`, `preferences.json`, `eq-profiles.json` в app data.
+Реализация: [engine/DSP](crates/player-audio/src/), [library/rules/watch/tags/lyrics](crates/player-library/src/), [Tauri-команды](src-tauri/src/parity.rs), [хоткеи](src-tauri/src/shortcuts.rs), [UI](frontend/js/parity.js). Настройки сохраняются в `dsp.json`, `preferences.json`, `eq-profiles.json`, очередь — в `session.json`. Portable направляет их, SQLite, обложки, lyrics-cache, логи и WebView2 profile в sibling `data/`; installed-mode использует app data.
 
 ## Проверка и доказательства
 
 Текущий аудиопротокол и снимки: [AUDIO_VALIDATION.md](docs/AUDIO_VALIDATION.md). Историческая Волна 1: [PARITY_VALIDATION.md](docs/PARITY_VALIDATION.md). Автотесты включают точную PCM-границу, Crossfade endpoints/короткие треки, RG/peak/clipping/balance, direct renderer, SQLite/rule injection/миграцию, реальные FSEvents create/rename/delete, batch tags с неизменным PCM и .bak, rollback file+.lrc при deferred commit error, LRC/SYLT, M3U/M3U8/PLS round-trip и AutoEQ shapes.
 
-Следующий этап библиотеки/сети/синхронизации: оставшиеся B/C/D/E/H, device sync G08/G09, radio/podcasts G10/G11; подробные ограничения — в строках таблицы. Этот аудиоэтап их не реализовывал.
+Остаток библиотеки/сети/синхронизации: оставшиеся B/C/D/E/H, device sync G08/G09, radio/podcasts G10/G11; ограничения — в строках таблицы. Бета-этап дополнительно реализовал session restore, embedded synchronized lyrics и LRCLIB-клиент.
 
 Аудиоостаток: сложный gapless AAC/MP4 A03, расширенные переходы A04, Smart RG A07, отдельные L/R пресеты A09, genre EQ A10, hardware rate на каждом треке A12, Windows hardware A14/F06, digital loopback/PCM32 A15, ASIO A16, multichannel A17, upmix/enhancer A18, полные silence/buffer политики A20/A21, Winamp bridge A22, DSD/DoP A23, MIDI/CD G03–G06 и неподдержанные редкие форматы G02. Это реальные незакрытые задачи.
 
 
 ## Фиксация Волны 2 · 1 января 2027
 
-Финальные fmt / Clippy / 52 Rust-теста / 2 JS-теста / MSVC typecheck и Clippy прошли. Нативный GUI 21/21; CoreAudio 44.1/48/96/48 kHz, локальные выходы и Hog F32: 0 underruns, без ошибки смены частоты. Протокол и снимки сохранены в [docs/AUDIO_VALIDATION.md](docs/AUDIO_VALIDATION.md). Windows hardware и полная линковка требуют Windows runner и не засчитаны как выполненные.
+Финальные fmt / Clippy / 52 Rust-теста / 2 JS-теста / MSVC typecheck и Clippy прошли. Нативный GUI 21/21; CoreAudio 44.1/48/96/48 kHz, локальные выходы и Hog F32: 0 underruns, без ошибки смены частоты. Протокол и снимки сохранены в [docs/AUDIO_VALIDATION.md](docs/AUDIO_VALIDATION.md). На момент фиксации Волны 2 полная Windows-линковка и hardware-прогон не были выполнены; release-линковка с bundled SQLite добавлена бета-этапом ниже, аппаратная приёмка остаётся открытой.
+
+## Zw3LYY · Windows Portable и бета-исправления
+
+Доказательства: [BETA_VALIDATION.md](docs/BETA_VALIDATION.md), [GUI JSON](docs/beta-smoke-report.json), [снимки](docs/screenshots/beta/). В исходном запросе девять нумерованных замечаний; portable paths и создание ZIP отдельно учтены как пункты 9/10.
+
+| № | Замечание | Результат | Проверено / остаток |
+|---|---|---|---|
+| 1 | Mini перестаёт отвечать | Исправлен жизненный цикл | State machine + native macOS create/restore/close/reopen; Windows WebView runtime не запускался |
+| 2 | Synced Lyrics | Реализованы | SYLT MS/MPEG, USLT LRC, Vorbis LYRICS/SYNCEDLYRICS, MP4 ©lyr, LRC, LRCLIB mock, highlight/seek/scroll; живой LRCLIB не проверен |
+| 3 | Раскрытие альбома / артиста | Реализовано | Нумерация, порядок disc/track, duration, Play Album/per-track/current; unit + native smoke |
+| 4 | Правая панель Очередь + Слова | Реализована | Settings toggle, оба lyrics view синхронны; библиотека и panel не пересекаются в 860×640 |
+| 5 | Настройки и перенос Dark Glass | Реализованы | Аудио/движок и вид; device/buffer/startup/RG/clipping/trim/crossfade; DSP/Signal shortcuts |
+| 6 | Шапка с рабочими кнопками | Исправлена | Mini, Signal Path, Settings; SVG/title/aria-label; native decorations сохранены |
+| 7 | Compact / Wide Player Bar | Реализован | Compact max 1120 px; transport/progress/volume/Signal/EQ вместе; снимки 1600×900 и 860×640 |
+| 8 | Акцент обложки | Исправлен | Saturation/brightness/hue weighting; отсеивание грязного зелёного/серого; unit tests, migration/rescan |
+| 9 | Portable paths | Реализованы | flag / data / exe name / env; lazy AppData fallback не вызывается; SQLite/cache/config/logs/WebView в data |
+| 10 | Windows Portable ZIP | Собран локально | Настоящий linked MSVC x64 release EXE + fixed WebView2 + empty data + checksum; packaging tests и CI шаг; запуск на Windows ещё нужен |
+
+Не объявляется доказанным по одному typecheck фактическое поведение Windows WebView/драйверов. ZIP готов к передаче тестеру; аппаратные WASAPI/SMTC и чистый Windows-профиль требуют отдельной runtime-приёмки. `.runtime/`, `target/`, `.tools/`, `dist-windows/` в Git не включены.
