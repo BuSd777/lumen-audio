@@ -13,15 +13,15 @@
 
 | Файл релиза | Содержимое |
 | --- | --- |
-| `Lumen Audio_0.1.0_x64-setup.exe` | NSIS-установщик для Windows 11 x64, 5 135 164 байта |
-| `Lumen Audio_0.1.0_x64_en-US.msi` | Альтернативный MSI-установщик, 7 151 616 байт |
+| `Lumen-Audio_0.1.0_x64-setup.exe` | NSIS-установщик для Windows 11 x64, 5 135 164 байта |
+| `Lumen-Audio_0.1.0_x64_en-US.msi` | Альтернативный MSI-установщик, 7 151 616 байт |
 | `SHA256SUMS.txt` | SHA-256 обоих установщиков |
 
 Достаточно установить один Windows-пакет. Требуется Microsoft Edge WebView2 Runtime. Проверены PE/NSIS-заголовок EXE и x64-метаданные MSI; SHA-256 рассчитаны из файлов, скачанных из указанного Actions-прогона:
 
 ```text
-ae1ff65191040e7631690db3f5a1e8bf4831ed7b66d3306f74723721a93e7235  Lumen Audio_0.1.0_x64-setup.exe
-96460e2febd2129d04c88afdc97d3de87eb02f3b768406e2c8246a0973583ef1  Lumen Audio_0.1.0_x64_en-US.msi
+ae1ff65191040e7631690db3f5a1e8bf4831ed7b66d3306f74723721a93e7235  Lumen-Audio_0.1.0_x64-setup.exe
+96460e2febd2129d04c88afdc97d3de87eb02f3b768406e2c8246a0973583ef1  Lumen-Audio_0.1.0_x64_en-US.msi
 ```
 
 **Цифровая подпись издателя отсутствует.** Windows SmartScreen может показать предупреждение о неизвестном приложении. Перед запуском проверьте источник загрузки и контрольную сумму.
