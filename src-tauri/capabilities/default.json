@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Local player windows; no shell or network access",
+  "windows": ["main", "mini"],
+  "permissions": [
+    "core:default", "core:window:allow-start-dragging",
+    "core:window:allow-minimize", "core:window:allow-toggle-maximize",
+    "core:window:allow-close"
+  ]
+}

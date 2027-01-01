@@ -1,0 +1,35 @@
+[package]
+name = "lumen-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+default-run = "lumen-audio"
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2.13", features = ["macos-private-api"] }
+tauri-plugin-dialog = "2"
+window-vibrancy = "0.9"
+souvlaki = { version = "0.9", default-features = false }
+player-audio = { path = "../crates/player-audio" }
+player-library = { path = "../crates/player-library" }
+hound = "3.5"
+lofty = "0.26"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSBitmapImageRep", "NSImage", "NSImageRep"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSDictionary", "NSError"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKWebView", "WKSnapshotConfiguration"] }
+block2 = "0.6"

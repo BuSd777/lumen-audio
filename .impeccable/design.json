@@ -1,0 +1,551 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T06:39:05.162634+00:00",
+  "title": "Design System: Lumen Audio",
+  "extensions": {
+    "colorMeta": {
+      "base": {
+        "role": "neutral",
+        "displayName": "Ночное основание",
+        "canonical": "rgba(16,26,34,.90)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00539 243.12)",
+          "oklch(26.43% 0.01240 243.12)",
+          "oklch(37.86% 0.01803 243.12)",
+          "oklch(49.29% 0.02115 243.12)",
+          "oklch(60.71% 0.02115 243.12)",
+          "oklch(72.14% 0.01803 243.12)",
+          "oklch(83.57% 0.01240 243.12)",
+          "oklch(95.00% 0.00539 243.12)"
+        ]
+      },
+      "glass": {
+        "role": "neutral",
+        "displayName": "Дымчатое стекло",
+        "canonical": "rgba(35,49,57,.48)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00592 233.61)",
+          "oklch(26.43% 0.01363 233.61)",
+          "oklch(37.86% 0.01981 233.61)",
+          "oklch(49.29% 0.02324 233.61)",
+          "oklch(60.71% 0.02324 233.61)",
+          "oklch(72.14% 0.01981 233.61)",
+          "oklch(83.57% 0.01363 233.61)",
+          "oklch(95.00% 0.00592 233.61)"
+        ]
+      },
+      "glass-strong": {
+        "role": "neutral",
+        "displayName": "Плотное стекло",
+        "canonical": "rgba(25,39,48,.98)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00638 237.20)",
+          "oklch(26.43% 0.01468 237.20)",
+          "oklch(37.86% 0.02134 237.20)",
+          "oklch(49.29% 0.02504 237.20)",
+          "oklch(60.71% 0.02504 237.20)",
+          "oklch(72.14% 0.02134 237.20)",
+          "oklch(83.57% 0.01468 237.20)",
+          "oklch(95.00% 0.00638 237.20)"
+        ]
+      },
+      "glass-hover": {
+        "role": "neutral",
+        "displayName": "Наведение",
+        "canonical": "rgba(219,241,241,.10)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00579 196.77)",
+          "oklch(26.43% 0.01332 196.77)",
+          "oklch(37.86% 0.01935 196.77)",
+          "oklch(49.29% 0.02271 196.77)",
+          "oklch(60.71% 0.02271 196.77)",
+          "oklch(72.14% 0.01935 196.77)",
+          "oklch(83.57% 0.01332 196.77)",
+          "oklch(95.00% 0.00579 196.77)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Ледяной текст",
+        "canonical": "#f0f5f4",
+        "tonalRamp": [
+          "oklch(15.00% 0.00137 183.03)",
+          "oklch(26.43% 0.00315 183.03)",
+          "oklch(37.86% 0.00457 183.03)",
+          "oklch(49.29% 0.00537 183.03)",
+          "oklch(60.71% 0.00537 183.03)",
+          "oklch(72.14% 0.00457 183.03)",
+          "oklch(83.57% 0.00315 183.03)",
+          "oklch(95.00% 0.00137 183.03)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Метаданные",
+        "canonical": "#b7c8ce",
+        "tonalRamp": [
+          "oklch(15.00% 0.00510 220.91)",
+          "oklch(26.43% 0.01174 220.91)",
+          "oklch(37.86% 0.01706 220.91)",
+          "oklch(49.29% 0.02002 220.91)",
+          "oklch(60.71% 0.02002 220.91)",
+          "oklch(72.14% 0.01706 220.91)",
+          "oklch(83.57% 0.01174 220.91)",
+          "oklch(95.00% 0.00510 220.91)"
+        ]
+      },
+      "subtle": {
+        "role": "neutral",
+        "displayName": "Вспомогательный текст",
+        "canonical": "#98adb6",
+        "tonalRamp": [
+          "oklch(15.00% 0.00669 225.46)",
+          "oklch(26.43% 0.01540 225.46)",
+          "oklch(37.86% 0.02238 225.46)",
+          "oklch(49.29% 0.02626 225.46)",
+          "oklch(60.71% 0.02626 225.46)",
+          "oklch(72.14% 0.02238 225.46)",
+          "oklch(83.57% 0.01540 225.46)",
+          "oklch(95.00% 0.00669 225.46)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Оптическая линия",
+        "canonical": "rgba(216,240,244,.15)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00645 208.75)",
+          "oklch(26.43% 0.01485 208.75)",
+          "oklch(37.86% 0.02159 208.75)",
+          "oklch(49.29% 0.02533 208.75)",
+          "oklch(60.71% 0.02533 208.75)",
+          "oklch(72.14% 0.02159 208.75)",
+          "oklch(83.57% 0.01485 208.75)",
+          "oklch(95.00% 0.00645 208.75)"
+        ]
+      },
+      "shine": {
+        "role": "neutral",
+        "displayName": "Верхний блик",
+        "canonical": "rgba(255,255,255,.30)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00000 89.88)",
+          "oklch(26.43% 0.00000 89.88)",
+          "oklch(37.86% 0.00000 89.88)",
+          "oklch(49.29% 0.00000 89.88)",
+          "oklch(60.71% 0.00000 89.88)",
+          "oklch(72.14% 0.00000 89.88)",
+          "oklch(83.57% 0.00000 89.88)",
+          "oklch(95.00% 0.00000 89.88)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Мятный свет",
+        "canonical": "#bee6df",
+        "tonalRamp": [
+          "oklch(15.00% 0.01068 183.56)",
+          "oklch(26.43% 0.02457 183.56)",
+          "oklch(37.86% 0.03572 183.56)",
+          "oklch(49.29% 0.04190 183.56)",
+          "oklch(60.71% 0.04190 183.56)",
+          "oklch(72.14% 0.03572 183.56)",
+          "oklch(83.57% 0.02457 183.56)",
+          "oklch(95.00% 0.01068 183.56)"
+        ]
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "Глубокая хвоя",
+        "canonical": "#173c3c",
+        "tonalRamp": [
+          "oklch(15.00% 0.01051 195.31)",
+          "oklch(26.43% 0.02420 195.31)",
+          "oklch(37.86% 0.03517 195.31)",
+          "oklch(49.29% 0.04126 195.31)",
+          "oklch(60.71% 0.04126 195.31)",
+          "oklch(72.14% 0.03517 195.31)",
+          "oklch(83.57% 0.02420 195.31)",
+          "oklch(95.00% 0.01051 195.31)"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Выбранное состояние",
+        "canonical": "rgba(195,232,227,.17)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00979 186.52)",
+          "oklch(26.43% 0.02253 186.52)",
+          "oklch(37.86% 0.03275 186.52)",
+          "oklch(49.29% 0.03843 186.52)",
+          "oklch(60.71% 0.03843 186.52)",
+          "oklch(72.14% 0.03275 186.52)",
+          "oklch(83.57% 0.02253 186.52)",
+          "oklch(95.00% 0.00979 186.52)"
+        ]
+      },
+      "light-base": {
+        "role": "neutral",
+        "displayName": "light-base",
+        "canonical": "rgba(225,237,237,.90)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00319 196.94)",
+          "oklch(26.43% 0.00735 196.94)",
+          "oklch(37.86% 0.01068 196.94)",
+          "oklch(49.29% 0.01253 196.94)",
+          "oklch(60.71% 0.01253 196.94)",
+          "oklch(72.14% 0.01068 196.94)",
+          "oklch(83.57% 0.00735 196.94)",
+          "oklch(95.00% 0.00319 196.94)"
+        ]
+      },
+      "light-glass": {
+        "role": "neutral",
+        "displayName": "light-glass",
+        "canonical": "rgba(255,255,255,.46)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00000 89.88)",
+          "oklch(26.43% 0.00000 89.88)",
+          "oklch(37.86% 0.00000 89.88)",
+          "oklch(49.29% 0.00000 89.88)",
+          "oklch(60.71% 0.00000 89.88)",
+          "oklch(72.14% 0.00000 89.88)",
+          "oklch(83.57% 0.00000 89.88)",
+          "oklch(95.00% 0.00000 89.88)"
+        ]
+      },
+      "light-glass-strong": {
+        "role": "neutral",
+        "displayName": "light-glass-strong",
+        "canonical": "rgba(239,246,245,.98)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00188 186.89)",
+          "oklch(26.43% 0.00434 186.89)",
+          "oklch(37.86% 0.00630 186.89)",
+          "oklch(49.29% 0.00739 186.89)",
+          "oklch(60.71% 0.00739 186.89)",
+          "oklch(72.14% 0.00630 186.89)",
+          "oklch(83.57% 0.00434 186.89)",
+          "oklch(95.00% 0.00188 186.89)"
+        ]
+      },
+      "light-text": {
+        "role": "neutral",
+        "displayName": "light-text",
+        "canonical": "#183439",
+        "tonalRamp": [
+          "oklch(15.00% 0.00875 210.43)",
+          "oklch(26.43% 0.02014 210.43)",
+          "oklch(37.86% 0.02927 210.43)",
+          "oklch(49.29% 0.03434 210.43)",
+          "oklch(60.71% 0.03434 210.43)",
+          "oklch(72.14% 0.02927 210.43)",
+          "oklch(83.57% 0.02014 210.43)",
+          "oklch(95.00% 0.00875 210.43)"
+        ]
+      },
+      "light-muted": {
+        "role": "neutral",
+        "displayName": "light-muted",
+        "canonical": "#425e65",
+        "tonalRamp": [
+          "oklch(15.00% 0.00875 214.93)",
+          "oklch(26.43% 0.02014 214.93)",
+          "oklch(37.86% 0.02928 214.93)",
+          "oklch(49.29% 0.03435 214.93)",
+          "oklch(60.71% 0.03435 214.93)",
+          "oklch(72.14% 0.02928 214.93)",
+          "oklch(83.57% 0.02014 214.93)",
+          "oklch(95.00% 0.00875 214.93)"
+        ]
+      },
+      "light-subtle": {
+        "role": "neutral",
+        "displayName": "light-subtle",
+        "canonical": "#516e75",
+        "tonalRamp": [
+          "oklch(15.00% 0.00886 214.22)",
+          "oklch(26.43% 0.02040 214.22)",
+          "oklch(37.86% 0.02965 214.22)",
+          "oklch(49.29% 0.03478 214.22)",
+          "oklch(60.71% 0.03478 214.22)",
+          "oklch(72.14% 0.02965 214.22)",
+          "oklch(83.57% 0.02040 214.22)",
+          "oklch(95.00% 0.00886 214.22)"
+        ]
+      },
+      "light-accent": {
+        "role": "primary",
+        "displayName": "light-accent",
+        "canonical": "#245c5b",
+        "tonalRamp": [
+          "oklch(15.00% 0.01457 193.62)",
+          "oklch(26.43% 0.03353 193.62)",
+          "oklch(37.86% 0.04874 193.62)",
+          "oklch(49.29% 0.05718 193.62)",
+          "oklch(60.71% 0.05718 193.62)",
+          "oklch(72.14% 0.04874 193.62)",
+          "oklch(83.57% 0.03353 193.62)",
+          "oklch(95.00% 0.01457 193.62)"
+        ]
+      },
+      "light-accent-ink": {
+        "role": "primary",
+        "displayName": "light-accent-ink",
+        "canonical": "#f3fffa",
+        "tonalRamp": [
+          "oklch(15.00% 0.00355 169.26)",
+          "oklch(26.43% 0.00816 169.26)",
+          "oklch(37.86% 0.01186 169.26)",
+          "oklch(49.29% 0.01392 169.26)",
+          "oklch(60.71% 0.01392 169.26)",
+          "oklch(72.14% 0.01186 169.26)",
+          "oklch(83.57% 0.00816 169.26)",
+          "oklch(95.00% 0.00355 169.26)"
+        ]
+      },
+      "clear-base": {
+        "role": "neutral",
+        "displayName": "clear-base",
+        "canonical": "rgba(12,25,33,.84)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00608 236.67)",
+          "oklch(26.43% 0.01400 236.67)",
+          "oklch(37.86% 0.02034 236.67)",
+          "oklch(49.29% 0.02387 236.67)",
+          "oklch(60.71% 0.02387 236.67)",
+          "oklch(72.14% 0.02034 236.67)",
+          "oklch(83.57% 0.01400 236.67)",
+          "oklch(95.00% 0.00608 236.67)"
+        ]
+      },
+      "clear-glass": {
+        "role": "neutral",
+        "displayName": "clear-glass",
+        "canonical": "rgba(28,47,57,.27)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00768 232.19)",
+          "oklch(26.43% 0.01767 232.19)",
+          "oklch(37.86% 0.02569 232.19)",
+          "oklch(49.29% 0.03014 232.19)",
+          "oklch(60.71% 0.03014 232.19)",
+          "oklch(72.14% 0.02569 232.19)",
+          "oklch(83.57% 0.01767 232.19)",
+          "oklch(95.00% 0.00768 232.19)"
+        ]
+      },
+      "clear-glass-strong": {
+        "role": "neutral",
+        "displayName": "clear-glass-strong",
+        "canonical": "rgba(26,42,51,.97)",
+        "tonalRamp": [
+          "oklch(15.00% 0.00679 233.74)",
+          "oklch(26.43% 0.01562 233.74)",
+          "oklch(37.86% 0.02271 233.74)",
+          "oklch(49.29% 0.02664 233.74)",
+          "oklch(60.71% 0.02664 233.74)",
+          "oklch(72.14% 0.02271 233.74)",
+          "oklch(83.57% 0.01562 233.74)",
+          "oklch(95.00% 0.00679 233.74)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "display",
+        "purpose": "Название текущего трека"
+      },
+      "headline": {
+        "displayName": "headline",
+        "purpose": "Заголовок библиотеки"
+      },
+      "title": {
+        "displayName": "title",
+        "purpose": "Панели и настройки"
+      },
+      "body": {
+        "displayName": "body",
+        "purpose": "Основное управление"
+      },
+      "label": {
+        "displayName": "label",
+        "purpose": "Метаданные и подписи"
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating-glass",
+        "value": "0 20px 58px rgba(3,11,18,.32)",
+        "purpose": "Плавающие панели Dark/Clear"
+      },
+      {
+        "name": "floating-glass-light",
+        "value": "0 20px 58px rgba(35,66,75,.13)",
+        "purpose": "Стекло Light"
+      },
+      {
+        "name": "cover",
+        "value": "0 11px 22px rgba(2,13,20,.18)",
+        "purpose": "Обложка альбома"
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Отклик контролов"
+      },
+      {
+        "name": "cover-color",
+        "value": "2.4s",
+        "purpose": "Переход амбиента"
+      },
+      {
+        "name": "ambient-drift",
+        "value": "24s / 28s",
+        "purpose": "Дрейф фона; отключается reduced motion"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact-width",
+        "value": "1080px"
+      },
+      {
+        "name": "now-narrow",
+        "value": "940px"
+      },
+      {
+        "name": "compact-height",
+        "value": "720px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary pill",
+      "kind": "button",
+      "description": "Основное действие добавления музыки.",
+      "html": "<button class=\"ds-pill ds-primary\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>Добавить музыку</button>",
+      "css": ".ds-pill{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-pill{display:inline-flex;gap:8px;align-items:center;justify-content:center;border-radius:30px;background:var(--glass-hover,rgba(219,241,241,.10));color:var(--text,#f0f5f4);padding:11px 17px;min-height:40px;font-weight:550;white-space:nowrap;transition:background .2s,transform .2s var(--ease)}.ds-pill:hover{background:var(--selected,rgba(195,232,227,.17))}.ds-pill:active{transform:scale(.97)}.ds-pill.ds-primary{background:var(--accent,#bee6df);color:var(--accent-ink,#173c3c);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}.ds-pill.ds-compact{font-size:12px;padding:8px 12px;min-height:32px}.ds-pill{font:inherit;border:0;cursor:pointer}.ds-pill:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-pill:disabled{opacity:.4;cursor:default}",
+      "refersTo": "button-primary"
+    },
+    {
+      "name": "Secondary pill",
+      "kind": "button",
+      "description": "Вспомогательное действие.",
+      "html": "<button class=\"ds-pill\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 7V3l-3 3a8 8 0 1 0 3 9m-4-8h4\"/></svg>Обновить</button>",
+      "css": ".ds-pill{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-pill{display:inline-flex;gap:8px;align-items:center;justify-content:center;border-radius:30px;background:var(--glass-hover,rgba(219,241,241,.10));color:var(--text,#f0f5f4);padding:11px 17px;min-height:40px;font-weight:550;white-space:nowrap;transition:background .2s,transform .2s var(--ease)}.ds-pill:hover{background:var(--selected,rgba(195,232,227,.17))}.ds-pill:active{transform:scale(.97)}.ds-pill.ds-primary{background:var(--accent,#bee6df);color:var(--accent-ink,#173c3c);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}.ds-pill.ds-compact{font-size:12px;padding:8px 12px;min-height:32px}.ds-pill{font:inherit;border:0;cursor:pointer}.ds-pill:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-pill:disabled{opacity:.4;cursor:default}",
+      "refersTo": "button-secondary"
+    },
+    {
+      "name": "Icon button",
+      "kind": "button",
+      "description": "Круглая кнопка открытия EQ.",
+      "html": "<button class=\"ds-icon-button\" aria-label=\"Эквалайзер\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 3v8m0 5v5M12 3v3m0 5v10M19 3v12m0 5v1\"/><rect x=\"2.5\" y=\"11\" width=\"5\" height=\"5\" rx=\"1.5\"/><rect x=\"9.5\" y=\"6\" width=\"5\" height=\"5\" rx=\"1.5\"/><rect x=\"16.5\" y=\"15\" width=\"5\" height=\"5\" rx=\"1.5\"/></svg></button>",
+      "css": ".ds-icon-button{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-icon-button{display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center;flex:none;border-radius:50%;color:var(--muted,#b7c8ce);background:transparent;transition:background .2s,color .2s,transform .25s var(--ease)}.ds-icon-button:hover{background:var(--glass-hover,rgba(219,241,241,.10));color:var(--text,#f0f5f4)}.ds-icon-button:active{transform:scale(.92)}.ds-icon-button.ds-active{color:var(--accent,#bee6df);background:var(--selected,rgba(195,232,227,.17))}.ds-icon-button{border:0;cursor:pointer}.ds-icon-button:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-icon-button:disabled{opacity:.4}"
+    },
+    {
+      "name": "Search",
+      "kind": "input",
+      "description": "Поиск по локальным тегам.",
+      "html": "<label class=\"ds-search-box\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m16 16 5 5\"/></svg><input class=\"ds-search-field\" type=\"search\" placeholder=\"Найти свою музыку\" aria-label=\"Поиск музыки\"></label>",
+      "css": ".ds-search-box{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-search-box{display:flex;align-items:center;gap:9px;max-width:350px;flex:1;background:var(--glass-hover,rgba(219,241,241,.10));box-shadow:inset 0 1px 0 rgba(255,255,255,.07);border-radius:24px;padding:0 13px;color:var(--muted,#b7c8ce)}.ds-search-box input{border:0;background:none;border-radius:24px;padding:11px 0;min-width:0;width:100%;outline:none}.ds-search-field{font:inherit;color:var(--text,#f0f5f4);caret-color:var(--accent,#bee6df)}.ds-search-field::placeholder{color:var(--subtle,#98adb6)}.ds-search-field:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-search-box:hover{background:var(--selected,rgba(195,232,227,.17))}.ds-search-box:active{opacity:.95}",
+      "refersTo": "input"
+    },
+    {
+      "name": "Navigation item",
+      "kind": "nav",
+      "description": "Выбранный пункт sidebar.",
+      "html": "<button class=\"ds-nav-item ds-active\" aria-current=\"page\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"5\" height=\"16\" rx=\"1.5\"/><rect x=\"11\" y=\"4\" width=\"4\" height=\"16\" rx=\"1.5\"/><path d=\"m18 4 3 16\"/></svg>Библиотека</button>",
+      "css": ".ds-nav-item{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-nav-item{display:flex;align-items:center;gap:12px;background:transparent;color:var(--muted,#b7c8ce);border-radius:13px;padding:12px 14px;width:100%;text-align:left;transition:background .2s,color .2s;margin:2px 0;min-height:42px}.ds-nav-item svg{width:19px;height:19px}.ds-nav-item:hover{background:var(--glass-hover,rgba(219,241,241,.10));color:var(--text,#f0f5f4)}.ds-nav-item.ds-active{background:var(--selected,rgba(195,232,227,.17));color:var(--text,#f0f5f4);box-shadow:inset 0 1px 0 rgba(255,255,255,.11)}.ds-nav-item{border:0;font:inherit;cursor:pointer}.ds-nav-item:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-nav-item:active{color:var(--accent,#bee6df)}",
+      "refersTo": "navigation"
+    },
+    {
+      "name": "Segmented control",
+      "kind": "chip",
+      "description": "Выбор представления коллекции.",
+      "html": "<div class=\"ds-segmented\" role=\"group\" aria-label=\"Вид коллекции\"><button class=\"ds-active\" aria-pressed=\"true\">Альбомы</button><button aria-pressed=\"false\">Треки</button></div>",
+      "css": ".ds-segmented{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-segmented{padding:4px;background:var(--glass-hover,rgba(219,241,241,.10));display:inline-flex;border-radius:30px;gap:2px}.ds-segmented button{border-radius:24px;padding:8px 18px;background:transparent;color:var(--muted,#b7c8ce);font-size:12px;min-width:75px}.ds-segmented button.ds-active{background:var(--glass,rgba(35,49,57,.48));color:var(--text,#f0f5f4);box-shadow:0 2px 8px rgba(0,0,0,.08),inset 0 1px 0 var(--line,rgba(216,240,244,.15))}.ds-segmented button{font:inherit;font-size:12px;border:0;cursor:pointer}.ds-segmented button:hover{color:var(--text,#f0f5f4)}.ds-segmented button:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-segmented button:active{background:var(--selected,rgba(195,232,227,.17))}"
+    },
+    {
+      "name": "Album fallback",
+      "kind": "card",
+      "description": "Фактический fallback обложки и подписи.",
+      "html": "<article class=\"ds-album-card\"><button class=\"ds-cover-button\" aria-label=\"Воспроизвести альбом\"><span class=\"ds-cover-fallback\"><svg width=\"44\" height=\"44\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 17V5l11-2v12M9 8l11-2\"/><ellipse cx=\"6\" cy=\"17\" rx=\"3\" ry=\"3\"/><ellipse cx=\"17\" cy=\"15\" rx=\"3\" ry=\"3\"/></svg></span></button><h3>Новый альбом</h3><p>Исполнитель</p></article>",
+      "css": ".ds-album-card{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-album-card{min-width:0;position:relative}.ds-cover-button{width:100%;display:block;position:relative;padding:0;border-radius:13px;aspect-ratio:1;background:var(--glass-hover,rgba(219,241,241,.10));overflow:hidden;box-shadow:0 11px 22px rgba(2,13,20,.18);transition:transform .4s var(--ease),box-shadow .4s var(--ease)}.ds-cover-button:hover{transform:translateY(-4px);box-shadow:0 18px 27px rgba(2,13,20,.26)}.ds-cover-button img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .8s var(--ease)}.ds-cover-button:hover img{transform:scale(1.045)}.ds-cover-fallback{width:100%;height:100%;background:linear-gradient(145deg,rgba(var(--ambient-rgb),.6),rgba(var(--ambient-second),.3));display:flex;align-items:center;justify-content:center;color:var(--text,#f0f5f4)}.ds-cover-fallback svg{width:24%;height:24%;opacity:.65}.ds-cover-button:hover .ds-album-play,.ds-cover-button:focus-visible .ds-album-play{opacity:1;transform:translateY(0)}.ds-album-card h3{margin-top:13px;font-size:14px;line-height:1.4}.ds-album-card p{font-size:12px;margin-top:3px;color:var(--muted,#b7c8ce)}.ds-album-card small{display:block;margin-top:5px;font-size:10px;color:var(--subtle,#98adb6)}.ds-album-card{width:180px;max-width:100%}.ds-cover-button{border:0;cursor:pointer}.ds-cover-button:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-cover-button:active{transform:scale(.98)}.ds-album-card h3{margin:13px 0 0;font-weight:590}.ds-album-card p{margin:3px 0 0}"
+    },
+    {
+      "name": "Switch",
+      "kind": "input",
+      "description": "Включение DSP; нативная семантика checkbox.",
+      "html": "<label class=\"ds-switch\"><input type=\"checkbox\" checked>Вкл.</label>",
+      "css": ".ds-switch{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-switch{position:relative;display:inline-flex;align-items:center;gap:8px;font-size:11px;color:var(--muted,#b7c8ce);cursor:pointer}.ds-switch input{appearance:none;-webkit-appearance:none;width:34px;height:20px;background:var(--line,rgba(216,240,244,.15));border:0;border-radius:20px;margin:0;cursor:pointer;position:relative}.ds-switch input::after{content:'';position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--muted,#b7c8ce);transition:transform .2s var(--ease)}.ds-switch input:checked{background:var(--accent,#bee6df)}.ds-switch input:checked::after{transform:translateX(14px);background:var(--accent-ink,#173c3c)}.ds-switch input:hover{filter:brightness(1.05)}.ds-switch input:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-switch input:active::after{width:15px}"
+    },
+    {
+      "name": "Floating transport",
+      "kind": "custom",
+      "description": "Сокращённое документационное preview трёхчастного dock.",
+      "html": "<div class=\"ds-dock ds-glass\"><div class=\"ds-dock-track\"><div><h3>Ваша музыка — ближе</h3><p>Выберите альбом или добавьте папку</p></div></div><button class=\"ds-play-button\" aria-label=\"Воспроизвести\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 5 11 7-11 7Z\" fill=\"currentColor\" stroke=\"none\"/></svg></button></div>",
+      "css": ".ds-dock{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-glass{background:var(--glass,rgba(35,49,57,.48));backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%);box-shadow:var(--shadow),inset 0 1px 0 var(--shine,rgba(255,255,255,.30)),inset 1px 0 0 rgba(255,255,255,.07);position:relative}.ds-glass::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(130deg,rgba(255,255,255,.055),transparent 35%,transparent 75%,rgba(255,255,255,.025));z-index:-1}.ds-dock{position:absolute;left:24px;right:24px;bottom:20px;border-radius:28px;min-height:86px;display:grid;grid-template-columns:minmax(220px,1fr) minmax(250px,1fr) minmax(210px,1fr);gap:20px;align-items:center;padding:14px 19px;z-index:5}.ds-dock-track{display:flex;align-items:center;gap:13px;min-width:0;background:transparent;color:inherit;padding:0;text-align:left}.ds-dock-track h3{font-size:13px}.ds-dock-track p{font-size:11px;color:var(--muted,#b7c8ce);margin-top:5px}.ds-play-button{width:41px;height:41px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--text,#f0f5f4);color:var(--base,rgba(16,26,34,.90));box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:transform .2s var(--ease)}.ds-play-button:active{transform:scale(.9)}.ds-play-button svg{color:var(--accent-ink,#173c3c)}.ds-dock{grid-template-columns:minmax(160px,1fr) minmax(240px,1.2fr) minmax(150px,.8fr);gap:10px}.ds-dock{bottom:15px;min-height:78px;padding-top:10px;padding-bottom:10px}.ds-dock{position:relative;left:auto;right:auto;bottom:auto;grid-template-columns:minmax(0,1fr) auto;width:440px;max-width:100%}.ds-dock h3,.ds-dock p{margin:0}.ds-dock p{margin-top:5px}.ds-play-button{border:0;cursor:pointer}.ds-play-button:hover{filter:brightness(1.04)}.ds-play-button:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}",
+      "refersTo": "dock"
+    },
+    {
+      "name": "Mini capsule",
+      "kind": "custom",
+      "description": "Отдельное компактное окно и восстановление полного.",
+      "html": "<div class=\"ds-mini-capsule ds-glass\"><div class=\"ds-mini-art\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 17V5l11-2v12M9 8l11-2\"/><ellipse cx=\"6\" cy=\"17\" rx=\"3\" ry=\"3\"/><ellipse cx=\"17\" cy=\"15\" rx=\"3\" ry=\"3\"/></svg></div><div class=\"ds-mini-content\"><button class=\"ds-mini-title\"><strong>Lumen Audio</strong><span>Ваша музыка</span></button></div><button class=\"ds-play-button\" aria-label=\"Воспроизвести\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 5 11 7-11 7Z\" fill=\"currentColor\" stroke=\"none\"/></svg></button></div>",
+      "css": ".ds-mini-capsule{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;letter-spacing:-.015em;box-sizing:border-box;color:var(--text,#f0f5f4);--ambient-rgb:130,167,170;--ambient-second:206,147,112}.ds-glass{background:var(--glass,rgba(35,49,57,.48));backdrop-filter:blur(34px) saturate(180%);-webkit-backdrop-filter:blur(34px) saturate(180%);box-shadow:var(--shadow),inset 0 1px 0 var(--shine,rgba(255,255,255,.30)),inset 1px 0 0 rgba(255,255,255,.07);position:relative}.ds-glass::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(130deg,rgba(255,255,255,.055),transparent 35%,transparent 75%,rgba(255,255,255,.025));z-index:-1}.ds-play-button{width:41px;height:41px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--text,#f0f5f4);color:var(--base,rgba(16,26,34,.90));box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:transform .2s var(--ease)}.ds-play-button:active{transform:scale(.9)}.ds-play-button svg{color:var(--accent-ink,#173c3c)}.ds-mini-capsule{border-radius:25px;height:98px;display:flex;align-items:center;gap:14px;padding:14px 15px}.ds-mini-art{height:67px;width:67px;flex:none;border-radius:15px;overflow:hidden;background:var(--glass-hover,rgba(219,241,241,.10));display:flex;align-items:center;justify-content:center}.ds-mini-art img{width:100%;height:100%;object-fit:cover}.ds-mini-content{flex:1;min-width:0}.ds-mini-title{display:block;max-width:100%;padding:0;color:inherit;background:none;text-align:left}.ds-mini-title strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:590;font-size:13px}.ds-mini-title span{display:block;color:var(--muted,#b7c8ce);font-size:11px;margin-top:5px}.ds-mini-capsule{width:446px;max-width:100%}.ds-mini-title{font:inherit;border:0;cursor:pointer}.ds-mini-title:hover{color:var(--accent,#bee6df)}.ds-mini-title:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}.ds-mini-title:active{opacity:.8}.ds-mini-capsule .ds-play-button{width:35px;height:35px}.ds-play-button{border:0;cursor:pointer}.ds-play-button:hover{filter:brightness(1.04)}.ds-play-button:focus-visible{outline:2px solid var(--accent,#bee6df);outline-offset:4px}",
+      "refersTo": "mini"
+    }
+  ],
+  "narrative": {
+    "northStar": "Apple Liquid Glass",
+    "overview": "Обложка задаёт цвет комнаты, а прозрачные поверхности собирают управление в несколько устойчивых слоёв. Материал окна создаётся нативным backdrop, локальное стекло — размытием, насыщенностью, верхним бликом и мягкой тенью. Интерфейс рассчитан на вечернее прослушивание за компьютером: Dark Glass открывается первым, Light Glass и Clear доступны постоянно.\n\nМузыкальное содержимое ведёт композицию. Системная типографика, узнаваемые SVG-кнопки и постоянный transport делают работу привычной; амбиент меняет настроение, сохраняя места действий. Плотные панели настроек используют более непрозрачное стекло ради читаемости.",
+    "keyCharacteristics": [
+      "Цвет обложки проходит через размытый амбиент за стеклом.",
+      "Плавающий transport остаётся доступным во всех основных состояниях.",
+      "Три темы меняют материал и контраст, сохраняя геометрию.",
+      "Квадратные обложки и крупный Now Playing дают коллекции основной визуальный вес."
+    ],
+    "rules": [
+      {
+        "name": "The Cover Color Rule",
+        "body": "Цветной амбиент берётся из текущей обложки; текст и управляющий акцент определяются выбранной темой.",
+        "section": "colors"
+      },
+      {
+        "name": "The Reading Layer Rule",
+        "body": "Панель EQ, очередь и сообщения используют glass-strong; текст предыдущего рабочего экрана скрывается под EQ.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stable Type Rule",
+        "body": "Размер и вес объясняют иерархию, а перенос и ellipsis удерживают длинные названия внутри доступной ширины.",
+        "section": "typography"
+      },
+      {
+        "name": "The Slow Light Rule",
+        "body": "Амбиент дрейфует за 24/28 s, цвет обложки переходит за 2.4 s; элементы управления отвечают за 0.2–0.4 s с cubic-bezier(.16,1,.3,1). Reduced motion отключает transitions/animations; FFT отображает текущие данные без CSS-анимации.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do сохранять тему источником контраста, а обложку — источником амбиента.",
+      "Do оставлять transport доступным и резервировать место под него.",
+      "Do использовать glass-strong для плотного текста и внутренних настроек.",
+      "Do проверять длинные названия, 860×640, три темы и reduced motion при изменении компонентов."
+    ],
+    "donts": [
+      "Don't размещать текст двух рабочих экранов в одной оптической плоскости.",
+      "Don't подменять SVG-иконки Unicode-глифами или emoji.",
+      "Don't загружать внешние шрифты ради смены системного desktop-характера.",
+      "Don't выдавать демонстрационные тестовые сигналы за музыкальную коллекцию пользователя."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "74685877e5fc3c7dabdd5ff85c417a307d6249921c7d413f8af3c4ad4e68208b"
+  }
+}

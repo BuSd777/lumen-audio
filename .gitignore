@@ -1,0 +1,14 @@
+/target/
+/.tools/
+/.runtime/
+/node_modules/
+/src-tauri/gen/schemas/
+.DS_Store
+*.db
+*.db-shm
+*.db-wal
+cover-cache/
+.impeccable/config.local.json
+.impeccable/runtime/
+.impeccable/review/
+/.runtime-*

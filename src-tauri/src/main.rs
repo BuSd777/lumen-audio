@@ -1,0 +1,570 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod demo;
+mod smoke;
+use anyhow::{Context, Result, ensure};
+use player_audio::{
+    dsp::{DspSettings, response_db},
+    engine::{Engine, PlaybackStatus},
+};
+use player_library::{Library, ScanReport, Track};
+use serde::Serialize;
+use souvlaki::{
+    MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig,
+};
+use std::{
+    path::PathBuf,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
+use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::DialogExt;
+
+struct AppState {
+    library: Mutex<Library>,
+    engine: Engine,
+    queue: Mutex<Vec<Track>>,
+    settings: Mutex<DspSettings>,
+    data: PathBuf,
+    native_effect: Mutex<String>,
+    media: Mutex<Option<MediaControls>>,
+    running: Arc<AtomicBool>,
+}
+type CommandResult<T> = std::result::Result<T, String>;
+fn error(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+#[derive(Serialize)]
+struct Bootstrap {
+    tracks: Vec<Track>,
+    queue: Vec<Track>,
+    folders: Vec<String>,
+    playlists: Vec<player_library::Playlist>,
+    settings: DspSettings,
+    status: PlaybackStatus,
+    devices: Vec<player_audio::engine::DeviceInfo>,
+    native_effect: String,
+}
+#[tauri::command]
+fn bootstrap(state: State<AppState>) -> CommandResult<Bootstrap> {
+    let library = state.library.lock().unwrap();
+    Ok(Bootstrap {
+        tracks: library.tracks("").map_err(error)?,
+        queue: state.queue.lock().unwrap().clone(),
+        folders: library.folders().map_err(error)?,
+        playlists: library.playlists().map_err(error)?,
+        settings: state.settings.lock().unwrap().clone(),
+        status: state.engine.status(),
+        devices: player_audio::engine::devices().unwrap_or_default(),
+        native_effect: state.native_effect.lock().unwrap().clone(),
+    })
+}
+#[tauri::command]
+fn get_status(state: State<AppState>) -> PlaybackStatus {
+    state.engine.status()
+}
+#[tauri::command]
+fn search_tracks(query: String, state: State<AppState>) -> CommandResult<Vec<Track>> {
+    state.library.lock().unwrap().tracks(&query).map_err(error)
+}
+#[tauri::command]
+fn cover(name: String, state: State<AppState>) -> CommandResult<tauri::ipc::Response> {
+    Ok(tauri::ipc::Response::new(
+        state.library.lock().unwrap().cover(&name).map_err(error)?,
+    ))
+}
+#[tauri::command]
+async fn add_folder(app: tauri::AppHandle) -> CommandResult<Option<ScanReport>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_title("Выберите папку с музыкой")
+            .blocking_pick_folder()
+        else {
+            return Ok(None);
+        };
+        let path = path.into_path().map_err(error)?;
+        let report = app
+            .state::<AppState>()
+            .library
+            .lock()
+            .unwrap()
+            .scan(&path)
+            .map_err(error)?;
+        let _ = app.emit("library-changed", ());
+        Ok(Some(report))
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
+async fn rescan(app: tauri::AppHandle) -> CommandResult<ScanReport> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let mut lib = state.library.lock().unwrap();
+        let folders = lib.folders().map_err(error)?;
+        let mut report = ScanReport::default();
+        for folder in folders {
+            match lib.scan(std::path::Path::new(&folder)) {
+                Ok(r) => {
+                    report.indexed += r.indexed;
+                    report.unchanged += r.unchanged;
+                    report.removed += r.removed;
+                    report.errors.extend(r.errors);
+                }
+                Err(e) => report.errors.push(format!("{folder}: {e}")),
+            }
+        }
+        let _ = app.emit("library-changed", ());
+        Ok(report)
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
+async fn load_demo(app: tauri::AppHandle) -> CommandResult<ScanReport> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let folder = state.data.join("demo-signals");
+        demo::create(&folder).map_err(error)?;
+        let report = state.library.lock().unwrap().scan(&folder).map_err(error)?;
+        let _ = app.emit("library-changed", ());
+        Ok(report)
+    })
+    .await
+    .map_err(error)?
+}
+fn set_queue_inner(
+    app: &tauri::AppHandle,
+    ids: &[i64],
+    index: usize,
+    position: f64,
+    playing: bool,
+) -> Result<()> {
+    let state = app.state::<AppState>();
+    let tracks = state.library.lock().unwrap().tracks("")?;
+    let queue: Vec<Track> = ids
+        .iter()
+        .map(|id| {
+            tracks
+                .iter()
+                .find(|t| t.id == *id)
+                .cloned()
+                .context("Track no longer in library")
+        })
+        .collect::<Result<_>>()?;
+    ensure!(index < queue.len(), "Выберите трек");
+    state
+        .engine
+        .load(queue.iter().map(Track::queued).collect(), index, position)?;
+    *state.queue.lock().unwrap() = queue.clone();
+    state.engine.set_playing(playing);
+    app.emit("queue-changed", &queue)?;
+    Ok(())
+}
+#[tauri::command]
+fn play_tracks(ids: Vec<i64>, index: usize, app: tauri::AppHandle) -> CommandResult<()> {
+    set_queue_inner(&app, &ids, index, 0., true).map_err(error)
+}
+#[tauri::command]
+fn edit_queue(ids: Vec<i64>, index: usize, app: tauri::AppHandle) -> CommandResult<()> {
+    let s = app.state::<AppState>().engine.status();
+    set_queue_inner(&app, &ids, index, s.position, s.playing).map_err(error)
+}
+fn transport_inner(action: &str, app: &tauri::AppHandle) -> Result<()> {
+    let state = app.state::<AppState>();
+    let status = state.engine.status();
+    match action {
+        "toggle" => state.engine.set_playing(!status.playing),
+        "play" => state.engine.set_playing(true),
+        "pause" => state.engine.set_playing(false),
+        "next" | "previous" => {
+            let queue = state.queue.lock().unwrap().clone();
+            if queue.is_empty() {
+                return Ok(());
+            }
+            let index = if action == "next" {
+                (status.index + 1) % queue.len()
+            } else if status.position > 3. {
+                status.index
+            } else {
+                status.index.saturating_sub(1)
+            };
+            state
+                .engine
+                .load(queue.iter().map(Track::queued).collect(), index, 0.)?;
+            state.engine.set_playing(true);
+        }
+        _ => anyhow::bail!("Unknown transport action"),
+    }
+    Ok(())
+}
+#[tauri::command]
+fn transport(action: String, app: tauri::AppHandle) -> CommandResult<()> {
+    transport_inner(&action, &app).map_err(error)
+}
+#[tauri::command]
+fn seek(position: f64, state: State<AppState>) -> CommandResult<()> {
+    let status = state.engine.status();
+    let queue = state.queue.lock().unwrap();
+    let track = queue.get(status.index).ok_or("Очередь пуста")?;
+    if !position.is_finite() {
+        return Err("Invalid seek".into());
+    }
+    state
+        .engine
+        .load(
+            queue.iter().map(Track::queued).collect(),
+            status.index,
+            position.clamp(0., (track.duration - 0.02).max(0.)),
+        )
+        .map_err(error)
+}
+#[tauri::command]
+fn set_dsp(settings: DspSettings, app: tauri::AppHandle) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    state.engine.set_dsp(&settings).map_err(error)?;
+    std::fs::write(
+        state.data.join("dsp.json"),
+        serde_json::to_vec_pretty(&settings).map_err(error)?,
+    )
+    .map_err(error)?;
+    *state.settings.lock().unwrap() = settings.clone();
+    let _ = app.emit("dsp-changed", &settings);
+    Ok(())
+}
+#[tauri::command]
+fn eq_response(settings: DspSettings, state: State<AppState>) -> CommandResult<Vec<f32>> {
+    settings.validate().map_err(error)?;
+    let rate = state.engine.status().sample_rate as f32;
+    Ok((0..256)
+        .map(|i| response_db(&settings, rate, 20. * 1000_f32.powf(i as f32 / 255.)))
+        .collect())
+}
+#[tauri::command]
+fn select_device(id: Option<String>, state: State<AppState>) -> CommandResult<()> {
+    state.engine.set_device(id).map_err(error)?;
+    Ok(())
+}
+#[tauri::command]
+fn favorite(id: i64, value: bool, app: tauri::AppHandle) -> CommandResult<()> {
+    app.state::<AppState>()
+        .library
+        .lock()
+        .unwrap()
+        .favorite(id, value)
+        .map_err(error)?;
+    let _ = app.emit("library-changed", ());
+    Ok(())
+}
+#[tauri::command]
+fn save_playlist(name: String, ids: Vec<i64>, app: tauri::AppHandle) -> CommandResult<i64> {
+    let id = app
+        .state::<AppState>()
+        .library
+        .lock()
+        .unwrap()
+        .save_playlist(&name, &ids)
+        .map_err(error)?;
+    let _ = app.emit("library-changed", ());
+    Ok(id)
+}
+#[tauri::command]
+async fn import_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(file) = app
+            .dialog()
+            .file()
+            .set_title("Импорт пресета или плейлиста")
+            .add_filter("MusicBee / Playlist", &["sde", "ini", "m3u", "m3u8", "pls"])
+            .blocking_pick_file()
+        else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(error)?;
+        let ext = path
+            .extension()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_lowercase();
+        if matches!(ext.as_str(), "sde" | "ini") {
+            let mut settings = player_library::import::import_eq(&path).map_err(error)?;
+            let state = app.state::<AppState>();
+            settings.volume = state.settings.lock().unwrap().volume;
+            set_dsp(settings, app.clone())?;
+            Ok(Some("Пресет импортирован".into()))
+        } else {
+            let paths = player_library::import::playlist_paths(&path).map_err(error)?;
+            let state = app.state::<AppState>();
+            let mut lib = state.library.lock().unwrap();
+            let report = lib.index_files(&paths).map_err(error)?;
+            if !report.errors.is_empty() {
+                return Err(report.errors.join("\n"));
+            }
+            let tracks = lib.tracks("").map_err(error)?;
+            let ids: Vec<_> = paths
+                .iter()
+                .filter_map(|p| {
+                    tracks
+                        .iter()
+                        .find(|t| std::path::Path::new(&t.path) == p)
+                        .map(|t| t.id)
+                })
+                .collect();
+            if ids.is_empty() {
+                return Err("No indexed local tracks in playlist".into());
+            }
+            lib.save_playlist(
+                &path.file_stem().unwrap_or_default().to_string_lossy(),
+                &ids,
+            )
+            .map_err(error)?;
+            let _ = app.emit("library-changed", ());
+            Ok(Some(format!("Импортировано {} треков", ids.len())))
+        }
+    })
+    .await
+    .map_err(error)?
+}
+fn apply_backdrop(window: &tauri::WebviewWindow) -> String {
+    #[cfg(target_os = "macos")]
+    {
+        use window_vibrancy::{
+            LiquidGlassOptions, NSGlassEffectViewStyle, NSVisualEffectMaterial,
+            NSVisualEffectState, apply_liquid_glass, apply_vibrancy,
+        };
+        if apply_liquid_glass(
+            window,
+            LiquidGlassOptions::new(NSGlassEffectViewStyle::Regular).radius(20.),
+        )
+        .is_ok()
+        {
+            return "NSGlassEffectView".into();
+        }
+        if apply_vibrancy(
+            window,
+            NSVisualEffectMaterial::HudWindow,
+            Some(NSVisualEffectState::Active),
+            Some(20.),
+        )
+        .is_ok()
+        {
+            return "NSVisualEffectView".into();
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let _ = window.set_decorations(false);
+        if window_vibrancy::apply_mica(window, Some(true)).is_ok() {
+            return "Windows Mica".into();
+        }
+        if window_vibrancy::apply_acrylic(window, Some((22, 26, 38, 175))).is_ok() {
+            return "Windows Acrylic".into();
+        }
+    }
+    "CSS Glass".into()
+}
+#[tauri::command]
+fn mini_player(app: tauri::AppHandle) -> CommandResult<()> {
+    if let Some(window) = app.get_webview_window("mini") {
+        window.show().map_err(error)?;
+        window.set_focus().map_err(error)?;
+    } else {
+        let window = WebviewWindowBuilder::new(&app, "mini", WebviewUrl::App("mini.html".into()))
+            .title("Lumen Mini")
+            .inner_size(460., 112.)
+            .resizable(false)
+            .decorations(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .build()
+            .map_err(error)?;
+        apply_backdrop(&window);
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        main.hide().map_err(error)?;
+    }
+    Ok(())
+}
+#[tauri::command]
+fn restore_player(app: tauri::AppHandle) -> CommandResult<()> {
+    if let Some(main) = app.get_webview_window("main") {
+        main.show().map_err(error)?;
+        main.set_focus().map_err(error)?;
+    }
+    if let Some(mini) = app.get_webview_window("mini") {
+        mini.hide().map_err(error)?;
+    }
+    Ok(())
+}
+fn setup_media(app: &tauri::AppHandle) {
+    #[cfg(target_os = "windows")]
+    let hwnd = app
+        .get_webview_window("main")
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as _);
+    #[cfg(not(target_os = "windows"))]
+    let hwnd = None;
+    let Ok(mut controls) = MediaControls::new(PlatformConfig {
+        dbus_name: "lumen_audio",
+        display_name: "Lumen Audio",
+        hwnd,
+    }) else {
+        return;
+    };
+    let handle = app.clone();
+    if controls
+        .attach(move |event| {
+            let app = handle.clone();
+            let callback_app = app.clone();
+            let _ = app.run_on_main_thread(move || {
+                let action = match event {
+                    MediaControlEvent::Play => Some("play"),
+                    MediaControlEvent::Pause | MediaControlEvent::Stop => Some("pause"),
+                    MediaControlEvent::Toggle => Some("toggle"),
+                    MediaControlEvent::Next => Some("next"),
+                    MediaControlEvent::Previous => Some("previous"),
+                    _ => None,
+                };
+                if let Some(action) = action {
+                    let _ = transport_inner(action, &callback_app);
+                } else if let MediaControlEvent::SetPosition(p) = event {
+                    let _ = seek(p.0.as_secs_f64(), callback_app.state::<AppState>());
+                }
+            });
+        })
+        .is_ok()
+    {
+        *app.state::<AppState>().media.lock().unwrap() = Some(controls);
+    }
+}
+fn start_events(app: tauri::AppHandle) {
+    let running = app.state::<AppState>().running.clone();
+    std::thread::spawn(move || {
+        let mut tick = 0;
+        let interval = Duration::from_nanos(1_000_000_000 / 60);
+        let mut deadline = Instant::now();
+        while running.load(Ordering::Relaxed) {
+            let state = app.state::<AppState>();
+            if state.engine.status().playing {
+                let _ = app.emit("spectrum", state.engine.spectrum());
+            }
+            if tick % 15 == 0 {
+                let status = state.engine.status();
+                let _ = app.emit("playback", &status);
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    let state = handle.state::<AppState>();
+                    let queue = state.queue.lock().unwrap();
+                    if let Some(track) = queue.get(status.index)
+                        && let Some(media) = state.media.lock().unwrap().as_mut()
+                    {
+                        let _ = media.set_metadata(MediaMetadata {
+                            title: Some(&track.title),
+                            artist: Some(&track.artist),
+                            album: Some(&track.album),
+                            duration: Some(Duration::from_secs_f64(track.duration)),
+                            ..Default::default()
+                        });
+                        let progress =
+                            Some(MediaPosition(Duration::from_secs_f64(status.position)));
+                        let _ = media.set_playback(if status.playing {
+                            MediaPlayback::Playing { progress }
+                        } else {
+                            MediaPlayback::Paused { progress }
+                        });
+                    }
+                });
+            }
+            tick += 1;
+            deadline += interval;
+            let now = Instant::now();
+            if now > deadline + interval {
+                deadline = now;
+            }
+            std::thread::sleep(deadline.saturating_duration_since(now));
+        }
+    });
+}
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .on_page_load(|webview, payload| {
+            if cfg!(debug_assertions)
+                && std::env::var_os("LUMEN_SMOKE_TEST").is_some()
+                && webview.label() == "main"
+                && payload.event() == tauri::webview::PageLoadEvent::Finished
+            {
+                let _ = webview.eval(include_str!("../../scripts/native_smoke.js"));
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            smoke::smoke_capture,
+            smoke::smoke_report,
+            smoke::smoke_capture_window,
+            smoke::smoke_resize,
+            smoke::smoke_window_number,
+            bootstrap,
+            get_status,
+            search_tracks,
+            cover,
+            add_folder,
+            rescan,
+            load_demo,
+            play_tracks,
+            edit_queue,
+            transport,
+            seek,
+            set_dsp,
+            eq_response,
+            select_device,
+            favorite,
+            save_playlist,
+            import_file,
+            mini_player,
+            restore_player
+        ])
+        .setup(|app| {
+            let data = std::env::var_os("LUMEN_DATA_DIR")
+                .map(PathBuf::from)
+                .unwrap_or(app.path().app_data_dir()?);
+            std::fs::create_dir_all(&data)?;
+            let library = Library::open(&data.join("library.db"), &data.join("cover-cache"))?;
+            let settings = std::fs::read(data.join("dsp.json"))
+                .ok()
+                .and_then(|s| serde_json::from_slice::<DspSettings>(&s).ok())
+                .filter(|s| s.validate().is_ok())
+                .unwrap_or_default();
+            let engine = Engine::new();
+            engine.set_dsp(&settings)?;
+            let window = app.get_webview_window("main").context("Main window")?;
+            let effect = apply_backdrop(&window);
+            app.manage(AppState {
+                library: Mutex::new(library),
+                engine,
+                queue: Mutex::new(vec![]),
+                settings: Mutex::new(settings),
+                data,
+                native_effect: Mutex::new(effect),
+                media: Mutex::new(None),
+                running: Arc::new(AtomicBool::new(true)),
+            });
+            setup_media(app.handle());
+            start_events(app.handle().clone());
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("Lumen Audio could not start");
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            let state = handle.state::<AppState>();
+            state.running.store(false, Ordering::Relaxed);
+            state.engine.shutdown();
+        }
+    });
+}

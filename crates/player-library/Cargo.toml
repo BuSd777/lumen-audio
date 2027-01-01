@@ -1,0 +1,26 @@
+[package]
+name = "player-library"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+lofty = "0.26"
+rusqlite = { version = "0.44", default-features = false, features = [] }
+walkdir = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+quick-xml = "0.38"
+player-audio = { path = "../player-audio" }
+
+[dev-dependencies]
+tempfile = "3"
+hound = "3.5"
+
+
+[features]
+default = ["bundled-sqlite"]
+bundled-sqlite = ["rusqlite/bundled"]

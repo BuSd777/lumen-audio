@@ -1,0 +1,6 @@
+{
+  "origin": "Original procedural artwork",
+  "source": "scripts/create_artwork.py",
+  "author": "Lumen Audio project",
+  "purpose": "Artwork for labelled engineering test signals; no external assets"
+}

@@ -1,0 +1,6 @@
+{
+  "origin": "Screenshot of the original Lumen Audio application",
+  "source": "Native macOS screencapture",
+  "scenario": "scripts/native_smoke.js",
+  "content": "Original procedural cover art and original engineering tones; no external music"
+}

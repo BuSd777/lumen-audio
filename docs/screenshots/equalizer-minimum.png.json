@@ -1,0 +1,6 @@
+{
+  "origin": "Screenshot of the original Lumen Audio application",
+  "source": "Live Tauri WKWebView snapshot",
+  "scenario": "scripts/native_smoke.js",
+  "content": "Original procedural cover art and original engineering tones; no external music"
+}

@@ -1,0 +1,283 @@
+{
+  "checks": [
+    {
+      "label": "Demo collection indexed through UI",
+      "ok": true
+    },
+    {
+      "label": "SQLite has six test tracks",
+      "ok": true
+    },
+    {
+      "label": "Real native NSGlassEffectView active",
+      "ok": true
+    },
+    {
+      "label": "Search filters real metadata",
+      "ok": true
+    },
+    {
+      "label": "FFT carries actual CPAL output energy",
+      "ok": true
+    },
+    {
+      "label": "Tagged lyrics open",
+      "ok": true
+    },
+    {
+      "label": "Pause",
+      "ok": true
+    },
+    {
+      "label": "Resume",
+      "ok": true
+    },
+    {
+      "label": "Seek uses native decoder",
+      "ok": true
+    },
+    {
+      "label": "Repeated seeks preserve the current buffer generation",
+      "ok": true
+    },
+    {
+      "label": "10/15-band EQ updates audio settings",
+      "ok": true
+    },
+    {
+      "label": "EQ fits the minimum window width",
+      "ok": true
+    },
+    {
+      "label": "Album ReplayGain",
+      "ok": true
+    },
+    {
+      "label": "FFT events per second (target 60)",
+      "ok": true,
+      "value": 60
+    },
+    {
+      "label": "Separate mini window created",
+      "ok": true
+    },
+    {
+      "label": "Transport, seek and EQ kept a single device stream",
+      "ok": true
+    },
+    {
+      "label": "No underruns across transport, seeks, EQ and window changes",
+      "ok": true
+    },
+    {
+      "label": "Explicit output selection reopens only the chosen stream",
+      "ok": true
+    }
+  ],
+  "error": null,
+  "errors": [],
+  "native": "NSGlassEffectView",
+  "observations": [
+    {
+      "stage": "library-dark",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "",
+        "error": null,
+        "index": 0,
+        "playing": false,
+        "position": 0,
+        "sample_rate": 48000,
+        "source_rate": 0,
+        "stream_opens": 0,
+        "underruns": 0
+      },
+      "time": 8690
+    },
+    {
+      "stage": "now-playing",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 0,
+        "playing": true,
+        "position": 2.2755555555555556,
+        "sample_rate": 44100,
+        "source_rate": 44100,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 11382
+    },
+    {
+      "stage": "equalizer-10",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 0,
+        "playing": true,
+        "position": 14.008526077097503,
+        "sample_rate": 44100,
+        "source_rate": 44100,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 13751
+    },
+    {
+      "stage": "equalizer-15",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 0,
+        "playing": true,
+        "position": 16.005442176870748,
+        "sample_rate": 44100,
+        "source_rate": 44100,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 15748
+    },
+    {
+      "stage": "equalizer-minimum",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 0,
+        "playing": true,
+        "position": 17.479909297052153,
+        "sample_rate": 44100,
+        "source_rate": 44100,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 17227
+    },
+    {
+      "stage": "queue",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 0,
+        "playing": true,
+        "position": 19.67419501133787,
+        "sample_rate": 44100,
+        "source_rate": 44100,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 19419
+    },
+    {
+      "stage": "light-glass",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 0,
+        "playing": true,
+        "position": 21.82204081632653,
+        "sample_rate": 44100,
+        "source_rate": 44100,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 21573
+    },
+    {
+      "stage": "clear-glass",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 0,
+        "playing": true,
+        "position": 23.984965986394556,
+        "sample_rate": 44100,
+        "source_rate": 44100,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 23734
+    },
+    {
+      "stage": "library-final",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 0,
+        "playing": true,
+        "position": 29.264036281179138,
+        "sample_rate": 44100,
+        "source_rate": 44100,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 29015
+    },
+    {
+      "stage": "library-minimum",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 1,
+        "playing": true,
+        "position": 0.7733333333333333,
+        "sample_rate": 44100,
+        "source_rate": 48000,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 30516
+    },
+    {
+      "stage": "now-minimum",
+      "status": {
+        "backend": "CoreAudio · Shared",
+        "buffering": false,
+        "device": "Внешние наушники",
+        "error": null,
+        "index": 1,
+        "playing": true,
+        "position": 2.421950113378685,
+        "sample_rate": 44100,
+        "source_rate": 48000,
+        "stream_opens": 1,
+        "underruns": 0
+      },
+      "time": 32170
+    }
+  ],
+  "status": {
+    "backend": "CoreAudio · Shared",
+    "buffering": false,
+    "device": "Внешние наушники",
+    "error": null,
+    "index": 1,
+    "playing": false,
+    "position": 2.423219954648526,
+    "sample_rate": 44100,
+    "source_rate": 48000,
+    "stream_opens": 2,
+    "underruns": 0
+  },
+  "window_number": 80003
+}
