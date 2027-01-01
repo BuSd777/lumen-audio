@@ -3,6 +3,7 @@
 /.runtime/
 /node_modules/
 /dist/
+/dist-windows/
 /artifacts/
 /src-tauri/gen/schemas/
 .DS_Store

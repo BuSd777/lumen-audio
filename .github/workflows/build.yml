@@ -6,6 +6,15 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Platforms to build (all also includes macOS)
+        type: choice
+        required: true
+        default: windows
+        options:
+          - windows
+          - all
 
 permissions:
   contents: read
@@ -24,15 +33,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-2022
-            target: x86_64-pc-windows-msvc
-            bundles: nsis,msi
-            artifact: windows-x64
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            bundles: dmg
-            artifact: macos-arm64
+        # Pushes, PRs and default dispatches only use the Windows runner.
+        include: >-
+          ${{ fromJSON(
+            inputs.target == 'all'
+            && '[{"os":"windows-2022","target":"x86_64-pc-windows-msvc","bundles":"nsis,msi","artifact":"windows-x64"},{"os":"macos-latest","target":"aarch64-apple-darwin","bundles":"dmg","artifact":"macos-arm64"}]'
+            || '[{"os":"windows-2022","target":"x86_64-pc-windows-msvc","bundles":"nsis,msi","artifact":"windows-x64"}]'
+          ) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

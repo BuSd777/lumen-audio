@@ -16,7 +16,7 @@
 | `Lumen-Audio-windows-x64-exe` | NSIS `.exe` для Windows 11 x64 |
 | `Lumen-Audio-windows-x64-msi` | Альтернативный `.msi` |
 
-Workflow также собирает macOS arm64 `.dmg`. Версии Rust/Tauri CLI зафиксированы; зависимости — `--locked`, наличие каждого установщика проверяется отдельно.
+Workflow по умолчанию собирает только Windows x64. macOS arm64 `.dmg` добавляется при ручном выборе `target=all`. Версии Rust/Tauri CLI зафиксированы; зависимости — `--locked`, наличие каждого установщика проверяется отдельно.
 
 Полная Windows-сборка и запуск workflow ещё не выполнялись; на Windows 11 остаётся проверить установку, Acrylic/скругления, WASAPI и медиаклавиши. Пакеты без подписи. Единственное известное предупреждение локальных Rust-проверок — upstream future-incompatibility `block v0.1.6`.
 

@@ -46,13 +46,13 @@ CLI вызывается из временного npm cache. frontendDist ук�
 
 ## Windows для друга
 
-[Workflow](.github/workflows/build.yml) запускается при push в main, теге v*, pull request или вручную. Он проверяет форматирование, тесты всех workspace targets, doctests и Clippy, затем собирает Windows x64 на windows-2022 и macOS arm64 на macos-latest. Rust зафиксирован на 1.100.0, Tauri CLI — на 2.13.1; зависимости берутся из Cargo.lock.
+[Workflow](.github/workflows/build.yml) запускается при push в main, теге v*, pull request или вручную. Он проверяет форматирование, тесты всех workspace targets, doctests и Clippy, затем по умолчанию собирает только Windows x64 на windows-2022. Ручной запуск с `target=all` дополнительно собирает macOS arm64 на macos-latest; `target=windows` выбран по умолчанию, чтобы экономить минуты приватного репозитория. Rust зафиксирован на 1.100.0, Tauri CLI — на 2.13.1; зависимости берутся из Cargo.lock.
 
 После загрузки репозитория на GitHub откройте **Actions → Test and build Lumen Audio → Run workflow**. В успешном запуске скачайте один из артефактов и распакуйте ZIP:
 
 - **Lumen-Audio-windows-x64-exe** — NSIS-установщик `.exe` для друга с Windows 11.
 - **Lumen-Audio-windows-x64-msi** — альтернативный MSI-установщик `.msi`.
-- **Lumen-Audio-macos-arm64-dmg** — образ `.dmg` для Apple Silicon.
+- **Lumen-Audio-macos-arm64-dmg** — образ `.dmg` для Apple Silicon, только при `target=all`.
 
 Достаточно установить один Windows-пакет. Наличие `.exe` и `.msi` проверяется раздельно; артефакты хранятся 14 дней. Главное окно сохраняет системные кнопки закрытия/сворачивания, Mini-Player остаётся отдельным окном поверх остальных. Acrylic, Mica и скругления применяются по возможности; при недоступности эффекта остаётся CSS Glass.
 
