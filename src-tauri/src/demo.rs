@@ -61,6 +61,7 @@ pub fn create(root: &Path) -> Result<()> {
         tag.set_artist("Lumen Test Signals".into());
         tag.set_album((*album).into());
         tag.set_track(1);
+        tag.set_genre("Тестовые сигналы".into());
         tag.insert_text(ItemKey::UnsyncLyrics,"Тестовый синусоидальный сигнал.\nСоздан локально для проверки аудиотракта.\nЭто не музыкальная запись.".into());
         tag.insert_text(ItemKey::ReplayGainTrackGain, "-3.00 dB".into());
         tag.insert_text(ItemKey::ReplayGainAlbumGain, "-3.00 dB".into());
@@ -72,6 +73,10 @@ pub fn create(root: &Path) -> Result<()> {
                 .build(),
         );
         tag.save_to_path(path, WriteOptions::default())?;
+        fs::write(
+            folder.join("Reference signal.lrc"),
+            "[ar:Lumen Test Signals]\n[00:00.00]Тестовый синусоидальный сигнал\n[00:05.00]Проверка непрерывного аудиотракта\n[00:10.00]Текст следует за позицией воспроизведения\n[00:20.00]Создан локально · без музыкальных записей\n",
+        )?;
     }
     Ok(())
 }

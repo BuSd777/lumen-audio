@@ -1,5 +1,7 @@
 # Проверка Lumen Audio 0.1.0
 
+Этот документ сохраняет историю стабильного релиза. Изменения и проверки `feat/musicbee-parity` описаны отдельно в [PARITY_VALIDATION.md](PARITY_VALIDATION.md) и [матрице](../MUSICBEE_PARITY.md).
+
 Работа и проверки выполнены 31 декабря 2026 — 1 января 2027 года, часовой пояс Asia/Tomsk. Финальная локальная проверка — 1 января 2027. Среда: Mac M1 Pro, macOS 27.3 arm64, Rust/Cargo 1.100.0, Apple Command Line Tools. Полный Xcode отсутствует.
 
 ## Автоматические проверки

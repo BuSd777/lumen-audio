@@ -47,6 +47,23 @@ impl ReplayGain {
 pub fn db_to_linear(db: f32) -> f32 {
     10_f32.powf(db / 20.)
 }
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FilterKind {
+    #[default]
+    Peak,
+    LowShelf,
+    HighShelf,
+}
+impl FilterKind {
+    fn from_index(i: usize) -> Self {
+        match i {
+            1 => Self::LowShelf,
+            2 => Self::HighShelf,
+            _ => Self::Peak,
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -56,11 +73,13 @@ pub struct DspSettings {
     pub gains: Vec<f32>,
     pub frequencies: Vec<f32>,
     pub q: Vec<f32>,
+    pub filter_types: Vec<FilterKind>,
     pub preamp_db: f32,
     pub replay_gain: ReplayGainMode,
     pub replay_preamp_db: f32,
     pub peak_protection: bool,
     pub volume: f32,
+    pub balance: f32,
 }
 impl Default for DspSettings {
     fn default() -> Self {
@@ -70,17 +89,23 @@ impl Default for DspSettings {
             gains: vec![0.; 10],
             frequencies: vec![],
             q: vec![],
+            filter_types: vec![],
             preamp_db: 0.,
             replay_gain: ReplayGainMode::Off,
             replay_preamp_db: 0.,
             peak_protection: true,
             volume: 0.65,
+            balance: 0.,
         }
     }
 }
 impl DspSettings {
     pub fn validate(&self) -> Result<()> {
         ensure!(matches!(self.bands, 10 | 15), "EQ requires 10 or 15 bands");
+        ensure!(
+            self.filter_types.is_empty() || self.filter_types.len() == self.bands,
+            "Invalid EQ filter types"
+        );
         ensure!(
             self.gains.len() == self.bands
                 && self.gains.iter().all(|v| v.is_finite() && v.abs() <= 18.),
@@ -115,6 +140,10 @@ impl DspSettings {
             self.volume.is_finite() && (0. ..=1.).contains(&self.volume),
             "Invalid volume"
         );
+        ensure!(
+            self.balance.is_finite() && (-1. ..=1.).contains(&self.balance),
+            "Invalid channel balance"
+        );
         Ok(())
     }
     pub fn centers(&self) -> &[f32] {
@@ -132,11 +161,13 @@ pub struct SharedDsp {
     gains: [AtomicU32; 15],
     frequencies: [AtomicU32; 15],
     q: [AtomicU32; 15],
+    kinds: [AtomicUsize; 15],
     preamp: AtomicU32,
     replay_preamp: AtomicU32,
     replay_mode: AtomicUsize,
     peak_protection: AtomicBool,
     volume: AtomicU32,
+    balance: AtomicU32,
 }
 impl Default for SharedDsp {
     fn default() -> Self {
@@ -146,11 +177,13 @@ impl Default for SharedDsp {
             gains: std::array::from_fn(|_| AtomicU32::new(0)),
             frequencies: std::array::from_fn(|_| AtomicU32::new(0)),
             q: std::array::from_fn(|_| AtomicU32::new(0)),
+            kinds: std::array::from_fn(|_| AtomicUsize::new(0)),
             preamp: AtomicU32::new(0),
             replay_preamp: AtomicU32::new(0),
             replay_mode: AtomicUsize::new(0),
             peak_protection: AtomicBool::new(true),
             volume: AtomicU32::new(0.65_f32.to_bits()),
+            balance: AtomicU32::new(0),
         };
         s.set(&DspSettings::default()).expect("valid defaults");
         s
@@ -163,6 +196,10 @@ impl SharedDsp {
             self.gains[i].store(s.gains[i].to_bits(), Relaxed);
             self.frequencies[i].store(s.centers()[i].to_bits(), Relaxed);
             self.q[i].store(s.q.get(i).copied().unwrap_or(0.).to_bits(), Relaxed);
+            self.kinds[i].store(
+                s.filter_types.get(i).copied().unwrap_or_default() as usize,
+                Relaxed,
+            );
         }
         self.bands.store(s.bands, Relaxed);
         self.enabled.store(s.enabled, Relaxed);
@@ -172,6 +209,7 @@ impl SharedDsp {
         self.replay_mode.store(s.replay_gain as usize, Relaxed);
         self.peak_protection.store(s.peak_protection, Relaxed);
         self.volume.store(s.volume.to_bits(), Relaxed);
+        self.balance.store(s.balance.to_bits(), Relaxed);
         Ok(())
     }
 }
@@ -188,10 +226,30 @@ fn resolved_q(rate: f32, frequency: f32, q: f32, bands: usize) -> f32 {
     }
 }
 pub fn peaking(rate: f32, frequency: f32, gain: f32, q: f32, bands: usize) -> Coefficients<f32> {
+    design_filter(rate, frequency, gain, q, bands, FilterKind::Peak)
+}
+fn design_filter(
+    rate: f32,
+    frequency: f32,
+    gain: f32,
+    q: f32,
+    bands: usize,
+    kind: FilterKind,
+) -> Coefficients<f32> {
     let frequency = frequency.clamp(5., rate * 0.47);
-    let q = resolved_q(rate, frequency, q, bands);
+    let q = if kind == FilterKind::Peak {
+        resolved_q(rate, frequency, q, bands)
+    } else if q > 0. {
+        q
+    } else {
+        std::f32::consts::FRAC_1_SQRT_2
+    };
     Coefficients::from_params(
-        Type::PeakingEQ(gain),
+        match kind {
+            FilterKind::Peak => Type::PeakingEQ(gain),
+            FilterKind::LowShelf => Type::LowShelf(gain),
+            FilterKind::HighShelf => Type::HighShelf(gain),
+        },
         rate.hz(),
         frequency.hz(),
         q.max(0.01),
@@ -206,12 +264,13 @@ pub fn response_db(s: &DspSettings, rate: f32, f: f32) -> f32 {
     let w = std::f32::consts::TAU * f / rate;
     let mut db = s.preamp_db;
     for i in 0..s.bands {
-        let c = peaking(
+        let c = design_filter(
             rate,
             s.centers()[i],
             s.gains[i],
             s.q.get(i).copied().unwrap_or(0.),
             s.bands,
+            s.filter_types.get(i).copied().unwrap_or_default(),
         );
         let mag = |a: f32, b: f32, c: f32| {
             (a + b * w.cos() + c * (2. * w).cos()).powi(2)
@@ -246,10 +305,12 @@ pub struct Dsp {
     gains: [f32; 15],
     frequencies: [f32; 15],
     q: [f32; 15],
+    kinds: [FilterKind; 15],
     count: usize,
     tick: usize,
     level: f32,
     target_level: f32,
+    balance: f32,
 }
 impl Dsp {
     pub fn new(rate: u32) -> Self {
@@ -264,17 +325,32 @@ impl Dsp {
             gains: [0.; 15],
             frequencies: [1000.; 15],
             q: [1.; 15],
+            kinds: [FilterKind::Peak; 15],
             count: 10,
             tick: 0,
             level: 0.,
             target_level: 0.65,
+            balance: 0.,
         }
     }
     pub fn process(&mut self, input: [f32; 2], rg: ReplayGain, s: &SharedDsp) -> [f32; 2] {
+        self.process_mixed(input, rg, None, s)
+    }
+    /// Gain belongs to each source before overlapping sources are summed.
+    pub fn process_mixed(
+        &mut self,
+        input: [f32; 2],
+        rg: ReplayGain,
+        other: Option<([f32; 2], ReplayGain)>,
+        s: &SharedDsp,
+    ) -> [f32; 2] {
         if self.tick == 0 {
             let bands = s.bands.load(Relaxed);
             let alpha = 1. - (-64. / (self.rate * 0.025)).exp();
-            if self.count != bands {
+            if self.count != bands
+                || (0..bands)
+                    .any(|i| self.kinds[i] != FilterKind::from_index(s.kinds[i].load(Relaxed)))
+            {
                 self.previous_filters = self.filters;
                 self.previous_count = self.count;
                 self.transition = self.transition_length;
@@ -282,6 +358,7 @@ impl Dsp {
                 self.filters = [[DirectForm1::new(identity); 15]; 2];
                 self.gains.fill(0.);
                 for i in 0..bands {
+                    self.kinds[i] = FilterKind::from_index(s.kinds[i].load(Relaxed));
                     self.frequencies[i] = f32::from_bits(s.frequencies[i].load(Relaxed));
                     self.q[i] = resolved_q(
                         self.rate,
@@ -306,16 +383,24 @@ impl Dsp {
                     f32::from_bits(s.q[i].load(Relaxed)),
                     bands,
                 );
+                let q = if self.kinds[i] != FilterKind::Peak
+                    && f32::from_bits(s.q[i].load(Relaxed)) == 0.
+                {
+                    std::f32::consts::FRAC_1_SQRT_2
+                } else {
+                    q
+                };
                 // Smooth geometry in log space: positive frequency/Q stay positive,
                 // and every coefficient set is designed from stable RBJ parameters.
                 self.frequencies[i] *= (alpha * (frequency / self.frequencies[i]).ln()).exp();
                 self.q[i] *= (alpha * (q / self.q[i]).ln()).exp();
-                let c = peaking(
+                let c = design_filter(
                     self.rate,
                     self.frequencies[i],
                     self.gains[i],
                     self.q[i],
                     bands,
+                    self.kinds[i],
                 );
                 for side in &mut self.filters {
                     side[i].replace_coefficients(c);
@@ -334,28 +419,47 @@ impl Dsp {
             2 => ReplayGainMode::Album,
             _ => ReplayGainMode::Off,
         };
-        let target = self.target_level
-            * rg.gain(
-                mode,
-                f32::from_bits(s.replay_preamp.load(Relaxed)),
-                s.peak_protection.load(Relaxed),
-            );
-        self.level += (1. - (-1. / (self.rate * 0.010)).exp()) * (target - self.level);
+        let source_gain = rg.gain(
+            mode,
+            f32::from_bits(s.replay_preamp.load(Relaxed)),
+            s.peak_protection.load(Relaxed),
+        );
+        let other_gain = other
+            .map(|(_, gain)| {
+                gain.gain(
+                    mode,
+                    f32::from_bits(s.replay_preamp.load(Relaxed)),
+                    s.peak_protection.load(Relaxed),
+                )
+            })
+            .unwrap_or(0.);
+        let alpha = 1. - (-1. / (self.rate * 0.010)).exp();
+        self.level += alpha * (self.target_level - self.level);
+        self.balance += alpha * (f32::from_bits(s.balance.load(Relaxed)) - self.balance);
         let mut output = [0.; 2];
         for channel in 0..2 {
-            let mut value = input[channel];
+            let mixed = input[channel] * source_gain
+                + other
+                    .map(|(pcm, _)| pcm[channel] * other_gain)
+                    .unwrap_or(0.);
+            let mut value = mixed;
             for f in &mut self.filters[channel][..self.count] {
                 value = f.run(value);
             }
             if self.transition > 0 {
-                let mut previous = input[channel];
+                let mut previous = mixed;
                 for f in &mut self.previous_filters[channel][..self.previous_count] {
                     previous = f.run(previous);
                 }
                 let mix = 1. - self.transition as f32 / self.transition_length as f32;
                 value = previous + (value - previous) * mix;
             }
-            output[channel] = soft_clip(value * self.level);
+            let balance = if channel == 0 {
+                1. - self.balance.max(0.)
+            } else {
+                1. + self.balance.min(0.)
+            };
+            output[channel] = soft_clip(value * self.level * balance);
         }
         self.transition = self.transition.saturating_sub(1);
         output
@@ -365,6 +469,63 @@ impl Dsp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn crossfade_replaygain_is_per_source_and_balance_attenuates_only_one_channel() {
+        let shared = SharedDsp::default();
+        shared
+            .set(&DspSettings {
+                enabled: false,
+                volume: 1.,
+                balance: 1.,
+                replay_gain: ReplayGainMode::Track,
+                peak_protection: false,
+                ..Default::default()
+            })
+            .unwrap();
+        let mut dsp = Dsp::new(48000);
+        let a = ReplayGain {
+            track_db: Some(-6.0206),
+            ..Default::default()
+        };
+        let b = ReplayGain {
+            track_db: Some(6.0206),
+            ..Default::default()
+        };
+        let mut output = [0.; 2];
+        for _ in 0..48000 {
+            output = dsp.process_mixed([0.05; 2], a, Some(([0.05; 2], b)), &shared);
+        }
+        assert!(output[0].abs() < 1e-5);
+        assert!((output[1] - 0.125).abs() < 1e-5);
+    }
+    #[test]
+    fn replaygain_missing_peak_invalid_tags_preamp_and_clipping() {
+        let g = ReplayGain {
+            track_db: Some(f32::NAN),
+            album_db: Some(-6.),
+            track_peak: Some(f32::INFINITY),
+            album_peak: Some(2.),
+        };
+        assert!((g.gain(ReplayGainMode::Track, 6., true) - db_to_linear(6.)).abs() < 1e-6);
+        assert!(g.gain(ReplayGainMode::Album, 12., true) <= 0.5);
+        assert_eq!(
+            ReplayGain {
+                track_db: None,
+                album_db: Some(-12.),
+                ..Default::default()
+            }
+            .gain(ReplayGainMode::Track, 0., true),
+            1.
+        );
+        assert!(
+            DspSettings {
+                balance: f32::NAN,
+                ..Default::default()
+            }
+            .validate()
+            .is_err()
+        );
+    }
     #[test]
     fn replay_gain_modes_and_peak() {
         let rg = ReplayGain {

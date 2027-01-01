@@ -1,0 +1,509 @@
+use super::*;
+use player_audio::output::OutputOptions;
+use player_library::{
+    rules::SmartDefinition,
+    tags::{EditReport, FileMove, TagPatch},
+};
+use serde::{Deserialize, Serialize};
+use std::{collections::HashMap, path::Path};
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Preferences {
+    pub output: OutputOptions,
+    pub auto_dj: Option<SmartDefinition>,
+    pub hotkeys: crate::shortcuts::Hotkeys,
+}
+#[tauri::command]
+pub fn set_preferences(preferences: Preferences, app: tauri::AppHandle) -> CommandResult<()> {
+    preferences.output.validate().map_err(error)?;
+    if let Some(r) = &preferences.auto_dj {
+        app.state::<AppState>()
+            .library
+            .lock()
+            .unwrap()
+            .smart_tracks(r)
+            .map_err(error)?;
+    }
+    let state = app.state::<AppState>();
+    let old = state.preferences.lock().unwrap().clone();
+    if old.hotkeys != preferences.hotkeys {
+        crate::shortcuts::register(&app, &preferences.hotkeys).map_err(error)?;
+    }
+    if old.output != preferences.output {
+        state
+            .engine
+            .set_output_options(&preferences.output)
+            .map_err(error)?;
+    }
+    std::fs::write(
+        state.data.join("preferences.json"),
+        serde_json::to_vec_pretty(&preferences).map_err(error)?,
+    )
+    .map_err(error)?;
+    *state.preferences.lock().unwrap() = preferences.clone();
+    let _ = app.emit("preferences-changed", preferences);
+    Ok(())
+}
+#[tauri::command]
+pub fn smart_preview(
+    definition: SmartDefinition,
+    state: State<AppState>,
+) -> CommandResult<Vec<Track>> {
+    state
+        .library
+        .lock()
+        .unwrap()
+        .smart_tracks(&definition)
+        .map_err(error)
+}
+#[tauri::command]
+pub fn save_smart_playlist(
+    name: String,
+    definition: SmartDefinition,
+    app: tauri::AppHandle,
+) -> CommandResult<i64> {
+    let id = app
+        .state::<AppState>()
+        .library
+        .lock()
+        .unwrap()
+        .save_smart_playlist(&name, &definition)
+        .map_err(error)?;
+    let _ = app.emit("library-changed", ());
+    Ok(id)
+}
+#[tauri::command]
+pub fn rate_track(id: i64, rating: u8, app: tauri::AppHandle) -> CommandResult<()> {
+    app.state::<AppState>()
+        .library
+        .lock()
+        .unwrap()
+        .rate(id, rating)
+        .map_err(error)?;
+    let _ = app.emit("library-changed", ());
+    Ok(())
+}
+#[tauri::command]
+pub fn find_duplicates(state: State<AppState>) -> CommandResult<Vec<Vec<Track>>> {
+    state.library.lock().unwrap().duplicates().map_err(error)
+}
+#[tauri::command]
+pub fn enqueue(ids: Vec<i64>, next: bool, app: tauri::AppHandle) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    let status = state.engine.status();
+    let tracks = state.library.lock().unwrap().tracks("").map_err(error)?;
+    let added: Vec<_> = ids
+        .iter()
+        .map(|id| {
+            tracks
+                .iter()
+                .find(|t| t.id == *id)
+                .cloned()
+                .ok_or_else(|| "Unknown track".to_owned())
+        })
+        .collect::<CommandResult<_>>()?;
+    if added.is_empty() {
+        return Ok(());
+    }
+    let mut queue = state.queue.lock().unwrap().clone();
+    if queue.is_empty() {
+        return set_queue_inner(&app, &ids, 0, 0., true).map_err(error);
+    }
+    if next {
+        let position = (status.index + 1).min(queue.len());
+        queue.splice(position..position, added);
+        set_queue_inner(
+            &app,
+            &queue.iter().map(|t| t.id).collect::<Vec<_>>(),
+            status.index,
+            status.position,
+            status.playing,
+        )
+        .map_err(error)
+    } else {
+        state
+            .engine
+            .append(added.iter().map(Track::queued).collect())
+            .map_err(error)?;
+        queue.extend(added);
+        *state.queue.lock().unwrap() = queue.clone();
+        let _ = app.emit("queue-changed", queue);
+        Ok(())
+    }
+}
+#[tauri::command]
+pub async fn get_lyrics(
+    id: i64,
+    app: tauri::AppHandle,
+) -> CommandResult<player_library::lyrics::Lyrics> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let tracks = app
+            .state::<AppState>()
+            .library
+            .lock()
+            .unwrap()
+            .tracks("")
+            .map_err(error)?;
+        let t = tracks.iter().find(|t| t.id == id).ok_or("Unknown track")?;
+        player_library::lyrics::load(Path::new(&t.path), t.lyrics.as_deref()).map_err(error)
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
+pub async fn choose_cover(app: tauri::AppHandle) -> CommandResult<Option<PathBuf>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("Обложка альбома")
+            .add_filter("Image", &["png", "jpg", "jpeg", "webp"])
+            .blocking_pick_file()
+            .map(|p| p.into_path().map_err(error))
+            .transpose()
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
+pub async fn edit_tags(
+    ids: Vec<i64>,
+    patch: TagPatch,
+    app: tauri::AppHandle,
+) -> CommandResult<EditReport> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let report = app
+            .state::<AppState>()
+            .library
+            .lock()
+            .unwrap()
+            .edit_tags(&ids, &patch)
+            .map_err(error)?;
+        refresh_queue(&app)?;
+        let _ = app.emit("library-changed", ());
+        Ok(report)
+    })
+    .await
+    .map_err(error)?
+}
+fn refresh_queue(app: &tauri::AppHandle) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    let tracks = state.library.lock().unwrap().tracks("").map_err(error)?;
+    let mut queue = state.queue.lock().unwrap();
+    let mut paths_changed = false;
+    for t in queue.iter_mut() {
+        if let Some(new) = tracks.iter().find(|n| n.id == t.id) {
+            paths_changed |= t.path != new.path;
+            *t = new.clone();
+        }
+    }
+    if paths_changed && !queue.is_empty() {
+        let s = state.engine.status();
+        state
+            .engine
+            .load(
+                queue.iter().map(Track::queued).collect(),
+                s.index.min(queue.len() - 1),
+                s.position,
+            )
+            .map_err(error)?;
+        state.engine.set_playing(s.playing);
+    }
+    let _ = app.emit("queue-changed", &*queue);
+    Ok(())
+}
+#[derive(Serialize, Deserialize)]
+pub struct OrganizePlan {
+    root: PathBuf,
+    template: String,
+    moves: Vec<FileMove>,
+}
+#[tauri::command]
+pub async fn organize_preview(
+    ids: Vec<i64>,
+    template: String,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<OrganizePlan>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(root) = app
+            .dialog()
+            .file()
+            .set_title("Папка назначения для организации файлов")
+            .blocking_pick_folder()
+        else {
+            return Ok(None);
+        };
+        let root = root
+            .into_path()
+            .map_err(error)?
+            .canonicalize()
+            .map_err(error)?;
+        let moves = app
+            .state::<AppState>()
+            .library
+            .lock()
+            .unwrap()
+            .organize_preview(&ids, &root, &template)
+            .map_err(error)?;
+        Ok(Some(OrganizePlan {
+            root,
+            template,
+            moves,
+        }))
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
+pub async fn organize_apply(plan: OrganizePlan, app: tauri::AppHandle) -> CommandResult<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let status = state.engine.status();
+        if status.playing
+            && state
+                .queue
+                .lock()
+                .unwrap()
+                .get(status.index)
+                .is_some_and(|t| plan.moves.iter().any(|m| m.id == t.id))
+        {
+            return Err("Остановите воспроизведение выбранного файла перед перемещением".into());
+        }
+        let mut lib = state.library.lock().unwrap();
+        let ids: Vec<_> = plan.moves.iter().map(|m| m.id).collect();
+        let expected = lib
+            .organize_preview(&ids, &plan.root, &plan.template)
+            .map_err(error)?;
+        if serde_json::to_value(&expected).map_err(error)?
+            != serde_json::to_value(&plan.moves).map_err(error)?
+        {
+            return Err("План изменился. Повторите предпросмотр.".into());
+        }
+        lib.organize_apply(&expected).map_err(error)?;
+        drop(lib);
+        refresh_queue(&app)?;
+        let _ = app.emit("library-changed", ());
+        Ok(())
+    })
+    .await
+    .map_err(error)?
+}
+#[tauri::command]
+pub async fn export_playlist(
+    ids: Vec<i64>,
+    format: String,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !matches!(format.as_str(), "m3u" | "m3u8" | "pls") {
+            return Err("Unknown playlist format".into());
+        }
+        let Some(file) = app
+            .dialog()
+            .file()
+            .set_title("Экспорт плейлиста")
+            .set_file_name(format!("Lumen playlist.{format}"))
+            .add_filter("Playlist", &[&format])
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(error)?;
+        let tracks = app
+            .state::<AppState>()
+            .library
+            .lock()
+            .unwrap()
+            .tracks("")
+            .map_err(error)?;
+        let selected: Vec<_> = ids
+            .iter()
+            .map(|id| {
+                tracks
+                    .iter()
+                    .find(|t| t.id == *id)
+                    .cloned()
+                    .ok_or_else(|| "Unknown track".to_owned())
+            })
+            .collect::<CommandResult<_>>()?;
+        player_library::import::export_playlist(&path, &selected).map_err(error)?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(error)?
+}
+#[derive(Clone, Serialize, Deserialize)]
+pub struct EqProfile {
+    pub name: String,
+    pub origin: String,
+    pub settings: DspSettings,
+}
+fn profiles(state: &AppState) -> Vec<EqProfile> {
+    let mut entries = vec![EqProfile {
+        name: "realme Buds Air 8 Pro · нейтральный, без измерений".into(),
+        origin:
+            "Без измерений: нейтральная отправная точка. Импортируйте измеренный AutoEQ отдельно."
+                .into(),
+        settings: DspSettings::default(),
+    }];
+    if let Ok(settings) = player_library::import::parse_autoeq(include_str!(
+        "../../presets/autoeq/realme-buds-air-7-pro-anc-on.txt"
+    )) {
+        entries.push(EqProfile {
+            name: "realme Buds Air 7 Pro · ANC on · AutoEQ".into(),
+            origin:
+                "AutoEq / Regan Cipher, MIT. Измерения для Air 7 Pro с ANC; не профиль Air 8 Pro."
+                    .into(),
+            settings,
+        });
+    }
+    entries.extend(
+        std::fs::read(state.data.join("eq-profiles.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Vec<EqProfile>>(&b).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|p| p.settings.validate().is_ok()),
+    );
+    entries
+}
+#[tauri::command]
+pub fn eq_profiles(state: State<AppState>) -> Vec<EqProfile> {
+    profiles(&state)
+}
+#[tauri::command]
+pub fn save_eq_profile(name: String, state: State<AppState>) -> CommandResult<()> {
+    let name = name.trim();
+    if name.is_empty() || name.len() > 200 {
+        return Err("Название профиля: 1–200 символов".into());
+    }
+    let mut p = profiles(&state);
+    p.remove(0);
+    p.retain(|p| p.name != name);
+    p.push(EqProfile {
+        name: name.into(),
+        origin: "Пользовательский профиль".into(),
+        settings: state.settings.lock().unwrap().clone(),
+    });
+    std::fs::write(
+        state.data.join("eq-profiles.json"),
+        serde_json::to_vec_pretty(&p).map_err(error)?,
+    )
+    .map_err(error)
+}
+#[tauri::command]
+pub fn apply_eq_profile(name: String, app: tauri::AppHandle) -> CommandResult<String> {
+    let state = app.state::<AppState>();
+    let profile = profiles(&state)
+        .into_iter()
+        .find(|p| p.name == name)
+        .ok_or("Профиль не найден")?;
+    let mut settings = profile.settings;
+    settings.volume = state.settings.lock().unwrap().volume;
+    set_dsp(settings, app.clone())?;
+    Ok(profile.origin)
+}
+#[tauri::command]
+pub fn theater_mode(enabled: bool, app: tauri::AppHandle) -> CommandResult<()> {
+    app.get_webview_window("main")
+        .ok_or("No main window")?
+        .set_fullscreen(enabled)
+        .map_err(error)
+}
+
+pub fn start_library_services(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let mut watcher = player_library::watch::FolderWatcher::new().ok();
+        let mut listened: HashMap<(i64, usize), (f64, bool)> = HashMap::new();
+        let mut rendered = 0;
+        let mut generation = 0;
+        let mut last_key = None;
+        let mut last_refill = Instant::now() - Duration::from_secs(10);
+        while app.state::<AppState>().running.load(Ordering::Relaxed) {
+            let state = app.state::<AppState>();
+            if let Some(w) = watcher.as_mut() {
+                let mut lib = state.library.lock().unwrap();
+                let errors = w.update(&lib.folders().unwrap_or_default());
+                *state.watch_status.lock().unwrap() = if errors.is_empty() {
+                    "Watch Folders · включено".into()
+                } else {
+                    errors.join("; ")
+                };
+                let mut changed = false;
+                match w.poll(&mut lib) {
+                    Ok(Some(r)) => {
+                        if r.indexed + r.removed > 0 {
+                            changed = true;
+                            let _ = app.emit("library-changed", ());
+                        }
+                        if !r.errors.is_empty() {
+                            *state.watch_status.lock().unwrap() = r.errors.join("; ");
+                        }
+                    }
+                    Err(e) => {
+                        *state.watch_status.lock().unwrap() = e.to_string();
+                    }
+                    _ => {}
+                }
+                drop(lib);
+                if changed {
+                    let _ = refresh_queue(&app);
+                }
+            } else {
+                *state.watch_status.lock().unwrap() = "Watch Folders недоступен".into();
+            }
+            let s = state.engine.status();
+            let queue = state.queue.lock().unwrap().clone();
+            let next_generation = state.statistics_generation.load(Ordering::Relaxed);
+            if next_generation != generation {
+                listened.clear();
+                last_key = None;
+                rendered = s.rendered_frames;
+                generation = next_generation;
+            }
+            let delta = s.rendered_frames.saturating_sub(rendered) as f64 / s.sample_rate as f64;
+            rendered = s.rendered_frames;
+            if let Some(t) = queue.get(s.index) {
+                let key = (t.id, s.index);
+                if last_key != Some(key) {
+                    listened.retain(|k, _| Some(*k) == last_key);
+                    listened.remove(&key);
+                    last_key = Some(key);
+                }
+                let entry = listened.entry(key).or_default();
+                entry.0 += delta.min(1.);
+                if !entry.1 && entry.0 >= (t.duration * 0.5).clamp(0.05, 240.) {
+                    let _ = state.library.lock().unwrap().record_play(t.id, false);
+                    entry.1 = true;
+                    let _ = app.emit("statistics-changed", ());
+                }
+            }
+            // Refill early, through the append command, without replacing the current stream.
+            let rule = state.preferences.lock().unwrap().auto_dj.clone();
+            if let Some(rule) = rule
+                && s.playing
+                && queue.len().saturating_sub(s.index + 1) < 3
+                && last_refill.elapsed() > Duration::from_secs(3)
+            {
+                last_refill = Instant::now();
+                let excluded: Vec<_> = queue.iter().rev().take(20).map(|t| t.id).collect();
+                let added = {
+                    let lib = state.library.lock().unwrap();
+                    let mut added = lib.auto_dj(&rule, &excluded, 5).unwrap_or_default();
+                    if added.is_empty() {
+                        // A small collection may have exhausted the history
+                        // window. Reuse older tracks, never current/future ones.
+                        let pending: Vec<_> = queue.iter().skip(s.index).map(|t| t.id).collect();
+                        added = lib.auto_dj(&rule, &pending, 5).unwrap_or_default();
+                    }
+                    added
+                };
+                if !added.is_empty() {
+                    let ids = added.iter().map(|t| t.id).collect();
+                    let _ = enqueue(ids, false, app.clone());
+                }
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+    });
+}

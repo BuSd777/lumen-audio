@@ -1,0 +1,17 @@
+{
+  "origin": "Screenshot of the original Lumen Audio application",
+  "source": "Live Tauri WKWebView snapshot",
+  "scenario": "scripts/native_smoke.js",
+  "capture_date": "2027-01-01",
+  "branch": "feat/musicbee-parity",
+  "native_effect": "NSGlassEffectView",
+  "window": "main",
+  "logical_main_size": "1240x820 (860x640 for eq-minimum)",
+  "pixel_size": [
+    3024,
+    1898
+  ],
+  "content": "Own procedural covers and quiet engineering tones; own test LRC; no external music",
+  "pixels": "Unmodified; origin metadata added",
+  "sha256": "07fea0aa0fba16e5e44cbc4c55358a2c4447535e1f4f0a984dd538daa40adcb1"
+}

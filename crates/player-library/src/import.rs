@@ -1,7 +1,7 @@
 //! User-selected, read-only imports. Never executes commands, fetches URLs, or
 //! interprets the incomplete proprietary MBL layout.
 use anyhow::{Result, bail, ensure};
-use player_audio::dsp::DspSettings;
+use player_audio::dsp::{DspSettings, FilterKind};
 use quick_xml::{Reader, events::Event};
 use std::{
     collections::HashMap,
@@ -15,11 +15,139 @@ pub fn import_eq(path: &Path) -> Result<DspSettings> {
         "Settings file too large"
     );
     let text = fs::read_to_string(path)?;
-    if text.trim_start().starts_with('<') {
+    if path
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|s| s.eq_ignore_ascii_case("json"))
+    {
+        let s: DspSettings = serde_json::from_str(&text)?;
+        s.validate()?;
+        Ok(s)
+    } else if text.contains("Filter ") || text.contains("Preamp:") {
+        parse_autoeq(&text)
+    } else if text.trim_start().starts_with('<') {
         parse_xml(&text)
     } else {
         parse_sde(&text)
     }
+}
+/// AutoEQ / Equalizer APO parametric peaking/shelf filters; unsupported shapes are
+/// rejected instead of silently approximating a measured response.
+pub fn parse_autoeq(text: &str) -> Result<DspSettings> {
+    let mut gains = vec![];
+    let mut frequencies = vec![];
+    let mut q = vec![];
+    let mut filter_types = vec![];
+    let mut preamp = 0.;
+    for line in text.lines().map(str::trim) {
+        if let Some(value) = line.strip_prefix("Preamp:") {
+            preamp = value
+                .split_whitespace()
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("Missing preamp"))?
+                .parse()?;
+        } else if line.starts_with("Filter ") {
+            let parts: Vec<_> = line.split_whitespace().collect();
+            if parts.get(2) == Some(&"OFF") {
+                continue;
+            }
+            ensure!(parts.get(2) == Some(&"ON"), "Malformed AutoEQ filter");
+            filter_types.push(match parts.get(3).copied() {
+                Some("PK") => FilterKind::Peak,
+                Some("LSC" | "LSQ") => FilterKind::LowShelf,
+                Some("HSC" | "HSQ") => FilterKind::HighShelf,
+                _ => bail!("Only PK, LSC/LSQ and HSC/HSQ filters with Q are supported"),
+            });
+            let number = |key: &str| -> Result<f32> {
+                Ok(parts
+                    .get(
+                        parts
+                            .iter()
+                            .position(|p| *p == key)
+                            .ok_or_else(|| anyhow::anyhow!("Missing {key}"))?
+                            + 1,
+                    )
+                    .ok_or_else(|| anyhow::anyhow!("Missing {key} value"))?
+                    .parse()?)
+            };
+            frequencies.push(number("Fc")?);
+            gains.push(number("Gain")?);
+            q.push(number("Q")?);
+        }
+    }
+    ensure!(
+        !gains.is_empty() && gains.len() <= 15,
+        "Preset requires 1–15 peaking filters"
+    );
+    let bands = if gains.len() <= 10 { 10 } else { 15 };
+    gains.resize(bands, 0.);
+    frequencies.resize(bands, 1000.);
+    q.resize(bands, 1.);
+    filter_types.resize(bands, FilterKind::Peak);
+    let s = DspSettings {
+        bands,
+        gains,
+        frequencies,
+        q,
+        preamp_db: preamp,
+        filter_types,
+        ..Default::default()
+    };
+    s.validate()?;
+    Ok(s)
+}
+
+pub fn export_playlist(path: &Path, tracks: &[crate::Track]) -> Result<()> {
+    use std::io::Write;
+    let ext = path
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_lowercase();
+    ensure!(
+        matches!(ext.as_str(), "m3u" | "m3u8" | "pls"),
+        "Choose .m3u, .m3u8 or .pls"
+    );
+    let mut text = if ext == "pls" {
+        format!("[playlist]\nNumberOfEntries={}\n", tracks.len())
+    } else {
+        "#EXTM3U\n".into()
+    };
+    for (n, t) in tracks.iter().enumerate() {
+        ensure!(
+            !t.path.contains(['\r', '\n']) && !t.path.trim_start().starts_with('#'),
+            "Path cannot be represented in a playlist"
+        );
+        let title = format!("{} - {}", t.artist, t.title).replace(['\r', '\n'], " ");
+        if ext == "pls" {
+            text.push_str(&format!(
+                "File{}={}\nTitle{}={}\nLength{}={}\n",
+                n + 1,
+                t.path,
+                n + 1,
+                title,
+                n + 1,
+                t.duration.round() as u64
+            ));
+        } else {
+            text.push_str(&format!(
+                "#EXTINF:{},{}\n{}\n",
+                t.duration.round() as u64,
+                title,
+                t.path
+            ));
+        }
+    }
+    if ext == "pls" {
+        text.push_str("Version=2\n");
+    }
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    Ok(())
 }
 pub fn parse_sde(text: &str) -> Result<DspSettings> {
     let mut map = HashMap::new();
@@ -131,8 +259,10 @@ pub fn playlist_paths(path: &Path) -> Result<Vec<PathBuf>> {
         if ext == "pls" {
             if let Some((key, value)) = line.split_once('=')
                 && key.to_lowercase().starts_with("file")
+                && let Ok(position) = key[4..].parse::<usize>()
+                && position > 0
             {
-                lines.push((key[4..].parse().unwrap_or(n), value.to_owned()));
+                lines.push((position, value.to_owned()));
             }
         } else {
             lines.push((n, line.to_owned()));
@@ -143,6 +273,11 @@ pub fn playlist_paths(path: &Path) -> Result<Vec<PathBuf>> {
         if line.contains("://") {
             bail!("Only local playlist paths are accepted: {line}");
         }
+        #[cfg(not(target_os = "windows"))]
+        ensure!(
+            !(line.as_bytes().get(1) == Some(&b':') || line.starts_with("\\\\")),
+            "Windows paths need to be relocated on this platform"
+        );
         let p = PathBuf::from(line);
         let p = if p.is_absolute() { p } else { parent.join(p) };
         if p.is_file() && crate::is_audio(&p) {

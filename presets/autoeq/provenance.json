@@ -1,0 +1,12 @@
+{
+  "source": "AutoEq",
+  "source_commit": "7ae0f56d53074872b028649617a22bbb4232feb7",
+  "source_path": "results/Regan Cipher/in-ear/realme Buds Air 7 Pro (ANC on)/realme Buds Air 7 Pro (ANC on) ParametricEQ.txt",
+  "source_url": "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/7ae0f56d53074872b028649617a22bbb4232feb7/results/Regan%20Cipher/in-ear/realme%20Buds%20Air%207%20Pro%20%28ANC%20on%29/realme%20Buds%20Air%207%20Pro%20%28ANC%20on%29%20ParametricEQ.txt",
+  "measurement_by": "Regan Cipher",
+  "headphone": "realme Buds Air 7 Pro (ANC on)",
+  "retrieved": "2027-01-01",
+  "sha256": "78936db598daf8e2b2e9e049fed1b9ddb2a6321d6267737758ea597d90802deb",
+  "license": "MIT; see LICENSE",
+  "not_for": "realme Buds Air 8 Pro"
+}

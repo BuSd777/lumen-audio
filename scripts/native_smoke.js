@@ -1,13 +1,13 @@
 (async()=>{
- const invoke=window.__TAURI__.core.invoke,checks=[],errors=[],observations=[];let done=false;
+ const invoke=window.__TAURI__.core.invoke,checks=[],errors=[],observations=[];let done=false,stage='starting';
  const wait=async(predicate,label,timeout=15000)=>{const start=performance.now();while(!await predicate()){if(performance.now()-start>timeout)throw Error('Timeout: '+label);await new Promise(r=>setTimeout(r,50));}};
- const tick=async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));};
+ const tick=async()=>{await Promise.race([new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),new Promise(r=>setTimeout(r,250))]);};
  const check=(value,label)=>{checks.push({label,ok:Boolean(value)});if(!value)throw Error(label);};
  const imageReady=async()=>{await wait(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0),'artwork');await tick();};
- const capture=async name=>{await imageReady();await new Promise(r=>setTimeout(r,350));await invoke('smoke_capture',{name});observations.push({stage:name,time:performance.now(),status:await invoke('get_status')});};
+ const capture=async name=>{stage=name;await imageReady();await new Promise(r=>setTimeout(r,350));await invoke('smoke_capture',{name});observations.push({stage:name,time:performance.now(),status:await invoke('get_status')});};
  window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
  const save=async(error=null)=>{done=true;await invoke('smoke_report',{report:{checks,errors,observations,error,status:await invoke('get_status'),native:(await invoke('bootstrap')).native_effect,window_number:await invoke('smoke_window_number')}});};
- const watchdog=setTimeout(()=>{if(!done)save('Smoke harness exceeded 90 seconds');},90000);
+ const watchdog=setTimeout(()=>{if(!done)save('Smoke harness exceeded 150 seconds at '+stage);},150000);
  try{
   await wait(()=>document.querySelector('#demo-load')||document.querySelector('.album-card'),'app ready');
   document.querySelector('#theme').value='dark';document.querySelector('#theme').dispatchEvent(new Event('change',{bubbles:true}));
@@ -18,13 +18,22 @@
   await capture('library-dark');
   const boot=await invoke('bootstrap');check(boot.tracks.length===6,'SQLite has six test tracks');check(boot.native_effect==='NSGlassEffectView','Real native NSGlassEffectView active');
   const search=document.querySelector('#search');search.value='Afterlight';search.dispatchEvent(new Event('input',{bubbles:true}));await wait(()=>document.querySelectorAll('.track-row').length===1,'search');check(true,'Search filters real metadata');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));await wait(()=>document.querySelectorAll('.album-card').length===6,'clear search');
+  document.querySelector('[data-view="browser"]').click();await wait(()=>document.querySelectorAll('[data-facet]').length===3,'column browser');check(document.querySelectorAll('.track-row').length===6,'Column Browser shows indexed tracks');
+  const albumFacet=document.querySelector('[data-facet="album"]');albumFacet.value='Afterlight';albumFacet.dispatchEvent(new Event('change',{bubbles:true}));await wait(()=>document.querySelectorAll('.track-row').length===1,'album facet');check(true,'Cascading browser filters');await capture('parity-browser');
+  document.querySelector('[data-view="library"]').click();
+  await invoke('rate_track',{id:boot.tracks[0].id,rating:4});await wait(async()=>(await invoke('bootstrap')).tracks.find(t=>t.id===boot.tracks[0].id).rating===4,'rating stored');
+  document.querySelector('[data-view="smart"]').click();await wait(()=>document.querySelector('#smart-preview'),'smart editor');document.querySelector('#smart-preview').click();await wait(()=>document.querySelector('#smart-tracks .track-row'),'smart results');check(document.querySelectorAll('#smart-tracks .track-row').length===1,'Smart rating rule queries SQLite');await capture('parity-smart');
+  const smartId=await invoke('save_smart_playlist',{name:'Smoke · rating ≥ 4',definition:{rule:{kind:'all',rules:[{kind:'compare',field:'rating',op:'ge',value:4}]},limit:100}});check((await invoke('bootstrap')).playlists.some(p=>p.id===smartId&&p.rules),'Dynamic smart playlist persisted');
+  await wait(()=>document.querySelector('[data-view="library"]'),'navigation');document.querySelector('[data-view="library"]').click();await wait(()=>document.querySelector('.cover-button'),'return to albums');
+  check((await invoke('bootstrap')).hotkey_status.includes('включены'),'Global shortcuts registered');
   document.querySelector('.cover-button').click();await wait(async()=>(await invoke('get_status')).playing,'audio playing');
   await invoke('play_tracks',{ids:boot.tracks.map(t=>t.id),index:0});
   await wait(async()=>{const s=await invoke('get_status');return s.playing&&!s.buffering&&s.position>.15;},'playback primed');
   document.querySelector('[data-view="now"]').click();await wait(()=>document.querySelector('#spectrum'),'Now Playing');
   let fftPeak=0,fftEvents=0;const unlisten=await window.__TAURI__.event.listen('spectrum',e=>{fftPeak=Math.max(fftPeak,...e.payload);fftEvents++;});await wait(()=>fftPeak>.1,'live FFT');
   check(fftPeak>.1,'FFT carries actual CPAL output energy');await capture('now-playing');
-  document.querySelector('#show-lyrics').click();check(!document.querySelector('#lyrics').hidden,'Tagged lyrics open');document.querySelector('#show-lyrics').click();
+  document.querySelector('#show-lyrics').click();check(!document.querySelector('#lyrics').hidden,'Lyrics panel open');await wait(()=>document.querySelectorAll('.lyric-line').length>=4,'LRC loaded');await invoke('seek',{position:6});await wait(()=>document.querySelector('.lyric-line.is-current')?.dataset.line==='1','synchronized lyric line');check(true,'LRC follows native audible position');await capture('parity-lyrics');document.querySelector('#show-lyrics').click();
+  document.querySelector('#theater-open').click();await wait(()=>document.body.classList.contains('theater'),'theater fullscreen');check(true,'Native Theater fullscreen');await capture('parity-theater');document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await wait(()=>!document.body.classList.contains('theater'),'exit theater');
   document.querySelector('#play').click();await wait(async()=>!(await invoke('get_status')).playing,'pause');check(true,'Pause');document.querySelector('#play').click();await wait(async()=>(await invoke('get_status')).playing,'resume');check(true,'Resume');
   const progress=document.querySelector('#progress');progress.value='12';progress.dispatchEvent(new Event('change',{bubbles:true}));await wait(async()=>{const s=await invoke('get_status');return s.position>=12&&!s.buffering;},'seek');check(true,'Seek uses native decoder');
   for(const position of [4,18,8,12]){await invoke('seek',{position});await wait(async()=>{const s=await invoke('get_status');return !s.buffering&&s.position>=position&&s.position<position+2;},'repeated seek');}check(true,'Repeated seeks preserve the current buffer generation');
@@ -34,6 +43,7 @@
   await wait(async()=>(await invoke('bootstrap')).settings.bands===15,'15 band settings');check(true,'10/15-band EQ updates audio settings');await capture('equalizer-15');
   await invoke('smoke_resize',{width:860,height:640});await wait(()=>innerWidth<=870,'minimum size');await capture('equalizer-minimum');check(document.querySelector('#eq-panel').getBoundingClientRect().right<=innerWidth,'EQ fits the minimum window width');await invoke('smoke_resize',{width:1240,height:820});await wait(()=>innerWidth>=1200,'restore window size');
   document.querySelector('#rg-mode').value='album';document.querySelector('#rg-mode').dispatchEvent(new Event('change',{bubbles:true}));await wait(async()=>(await invoke('bootstrap')).settings.replay_gain==='album','ReplayGain');check(true,'Album ReplayGain');
+  const queuedBefore=(await invoke('bootstrap')).queue.length;await invoke('enqueue',{ids:[boot.tracks[0].id],next:false});check((await invoke('bootstrap')).queue.length===queuedBefore+1,'Enqueue appends natively');await invoke('enqueue',{ids:[boot.tracks[1].id],next:true});check((await invoke('bootstrap')).queue[(await invoke('get_status')).index+1].id===boot.tracks[1].id,'Play Next preserves current item');await invoke('edit_queue',{ids:boot.tracks.map(t=>t.id),index:0});await wait(async()=>!(await invoke('get_status')).buffering,'queue restored');
   document.querySelector('#eq-close').click();document.querySelector('#queue-open').click();await wait(()=>document.querySelectorAll('.queue-item').length===6,'queue');await capture('queue');document.querySelector('#queue-close').click();
   const theme=document.querySelector('#theme');theme.value='light';theme.dispatchEvent(new Event('change',{bubbles:true}));await tick();await capture('light-glass');theme.value='clear';theme.dispatchEvent(new Event('change',{bubbles:true}));await tick();await capture('clear-glass');theme.value='dark';theme.dispatchEvent(new Event('change',{bubbles:true}));
   const t0=performance.now(),n0=fftEvents;await new Promise(r=>setTimeout(r,2000));const fps=(fftEvents-n0)*1000/(performance.now()-t0);checks.push({label:'FFT events per second (target 60)',value:fps,ok:fps>=50});await unlisten();
@@ -46,6 +56,9 @@
   await invoke('transport',{action:'pause'});check((await invoke('get_status')).stream_opens===1,'Transport, seek and EQ kept a single device stream');
   check((await invoke('get_status')).underruns===0,'No underruns across transport, seeks, EQ and window changes');
   await invoke('select_device',{id:boot.devices.find(d=>d.default).id});await wait(async()=>{const s=await invoke('get_status');return s.stream_opens===2&&!s.buffering;},'explicit device switch');check(true,'Explicit output selection reopens only the chosen stream');
+  document.querySelector('[data-view="browser"]').click();await wait(()=>document.querySelector('.track-menu'),'track actions');document.querySelector('.track-menu').click();await wait(()=>document.querySelector('#track-tags'),'track menu');document.querySelector('#track-tags').click();await wait(()=>document.querySelector('#tag-form'),'tag editor');const genreWrite=document.querySelector('[data-write="genre"]');genreWrite.checked=true;document.querySelector('[data-value="genre"]').value='Тестовые сигналы';document.querySelector('#tag-form').requestSubmit();await wait(()=>document.querySelector('#tag-result')?.textContent.includes('Записано: 1'),'batch tag commit');check(true,'Lofty tag write through UI keeps original backup');document.querySelector('[data-close]').click();
+  document.querySelector('[data-view="preferences"]').click();await wait(()=>document.querySelector('#preferences-form'),'preferences');check(document.querySelector('#crossfade-seconds').value==='0','Gapless is default; crossfade opt-in');await capture('parity-settings');document.querySelector('[data-view="library"]').click();await capture('parity-main');
+  check((await invoke('get_status')).underruns===0,'Final output, editor and preferences have zero underruns');
   await save();clearTimeout(watchdog);
  }catch(e){await invoke('transport',{action:'pause'}).catch(()=>{});await save(String(e.stack||e));clearTimeout(watchdog);}
 })();

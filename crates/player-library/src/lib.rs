@@ -1,4 +1,8 @@
 pub mod import;
+pub mod lyrics;
+pub mod rules;
+pub mod tags;
+pub mod watch;
 
 use anyhow::{Context, Result, ensure};
 use image::{ImageReader, codecs::jpeg::JpegEncoder};
@@ -40,6 +44,20 @@ pub struct Track {
     pub lyrics: Option<String>,
     pub replay_gain: ReplayGain,
     pub favorite: bool,
+    #[serde(default)]
+    pub genre: String,
+    #[serde(default)]
+    pub bitrate: u32,
+    #[serde(default)]
+    pub rating: u8,
+    #[serde(default)]
+    pub play_count: u64,
+    #[serde(default)]
+    pub skip_count: u64,
+    #[serde(default)]
+    pub added_at: i64,
+    #[serde(default)]
+    pub last_played: Option<i64>,
 }
 impl Track {
     pub fn queued(&self) -> QueueTrack {
@@ -62,6 +80,7 @@ pub struct Playlist {
     pub id: i64,
     pub name: String,
     pub tracks: Vec<i64>,
+    pub rules: Option<rules::SmartDefinition>,
 }
 pub struct Library {
     connection: Connection,
@@ -81,7 +100,22 @@ impl Library {
             CREATE TABLE IF NOT EXISTS folders(path TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS playlists(id INTEGER PRIMARY KEY, name TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS playlist_tracks(playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE, position INTEGER NOT NULL, track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE, PRIMARY KEY(playlist_id,position));
-            PRAGMA user_version=1;")?;
+            CREATE TABLE IF NOT EXISTS track_stats(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, rating INTEGER NOT NULL DEFAULT 0 CHECK(rating BETWEEN 0 AND 5), play_count INTEGER NOT NULL DEFAULT 0, skip_count INTEGER NOT NULL DEFAULT 0, added_at INTEGER NOT NULL DEFAULT (unixepoch()), last_played INTEGER);
+            INSERT OR IGNORE INTO track_stats(track_id) SELECT id FROM tracks;
+            CREATE TABLE IF NOT EXISTS smart_playlists(playlist_id INTEGER PRIMARY KEY REFERENCES playlists(id) ON DELETE CASCADE, definition TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS file_identity(track_id INTEGER PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE, identity TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS identity_lookup ON file_identity(identity);
+            CREATE INDEX IF NOT EXISTS track_genre ON tracks(json_extract(metadata,'$.genre'));
+            CREATE INDEX IF NOT EXISTS track_album ON tracks(json_extract(metadata,'$.album'));
+            UPDATE tracks SET modified=-1 WHERE json_type(metadata,'$.genre') IS NULL OR json_type(metadata,'$.bitrate') IS NULL;
+            PRAGMA user_version=2;")?;
+        connection.create_scalar_function(
+            "unicode_lower",
+            1,
+            rusqlite::functions::FunctionFlags::SQLITE_UTF8
+                | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+            |ctx| Ok(ctx.get::<String>(0)?.to_lowercase()),
+        )?;
         Ok(Self {
             connection,
             cache: cache.to_owned(),
@@ -167,19 +201,29 @@ impl Library {
             .replace('!', "!!")
             .replace('%', "!%")
             .replace('_', "!_");
-        let mut stmt=self.connection.prepare("SELECT id,metadata,favorite FROM tracks WHERE search_text LIKE ?1 ESCAPE '!' ORDER BY search_text,id")?;
+        let mut stmt=self.connection.prepare("SELECT t.id,t.metadata,t.favorite,s.rating,s.play_count,s.skip_count,s.added_at,s.last_played FROM tracks t JOIN track_stats s ON s.track_id=t.id WHERE search_text LIKE ?1 ESCAPE '!' ORDER BY search_text,t.id")?;
         let mut result = vec![];
         for row in stmt.query_map([format!("%{escaped}%")], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, bool>(2)?,
+                r.get::<_, u8>(3)?,
+                r.get::<_, i64>(4)?,
+                r.get::<_, i64>(5)?,
+                r.get::<_, i64>(6)?,
+                r.get::<_, Option<i64>>(7)?,
             ))
         })? {
-            let (id, json, favorite) = row?;
+            let (id, json, favorite, rating, play_count, skip_count, added_at, last_played) = row?;
             let mut track: Track = serde_json::from_str(&json)?;
             track.id = id;
             track.favorite = favorite;
+            track.rating = rating;
+            track.play_count = play_count.max(0) as u64;
+            track.skip_count = skip_count.max(0) as u64;
+            track.added_at = added_at;
+            track.last_played = last_played;
             result.push(track);
         }
         result.sort_by(|a, b| {
@@ -226,7 +270,12 @@ impl Library {
             .prepare("SELECT id,name FROM playlists ORDER BY id")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
-        rows.into_iter().map(|(id,name)| { let tracks=self.connection.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id=?1 ORDER BY position")?.query_map([id],|r|r.get(0))?.collect::<rusqlite::Result<_>>()?; Ok(Playlist{id,name,tracks}) }).collect()
+        rows.into_iter().map(|(id,name)| {
+            let definition: Option<String> = self.connection.query_row("SELECT definition FROM smart_playlists WHERE playlist_id=?1",[id],|r|r.get(0)).optional()?;
+            let rules = definition.map(|s|serde_json::from_str::<rules::SmartDefinition>(&s)).transpose()?;
+            let tracks = if let Some(rule) = &rules { self.smart_tracks(rule)?.iter().map(|t|t.id).collect() } else { self.connection.prepare("SELECT track_id FROM playlist_tracks WHERE playlist_id=?1 ORDER BY position")?.query_map([id],|r|r.get(0))?.collect::<rusqlite::Result<_>>()? };
+            Ok(Playlist{id,name,tracks,rules})
+        }).collect()
     }
     pub fn cover(&self, name: &str) -> Result<Vec<u8>> {
         ensure!(
@@ -245,6 +294,20 @@ fn index_file(
     report: &mut ScanReport,
 ) -> Result<()> {
     let path_string = path.to_string_lossy();
+    let identity = file_identity(path, meta);
+    // FSEvents can deliver unpaired renames. Follow a file ID only when the
+    // previous path really disappeared, preserving hard links as distinct tracks.
+    if let Some(key) = identity.as_ref() {
+        let prior:Vec<(i64,String)>=tx.prepare("SELECT t.id,t.path FROM tracks t JOIN file_identity f ON f.track_id=t.id WHERE f.identity=?1")?.query_map([key],|r|Ok((r.get(0)?,r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+        for (id, old) in prior {
+            if old != path_string
+                && fs::metadata(&old).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+            {
+                tx.execute("UPDATE OR IGNORE tracks SET path=?1,metadata=json_set(metadata,'$.path',?1),modified=-1 WHERE id=?2",params![path_string,id])?;
+                break;
+            }
+        }
+    }
     let modified = meta
         .modified()?
         .duration_since(UNIX_EPOCH)
@@ -259,6 +322,9 @@ fn index_file(
         )
         .optional()?;
     if existing.is_some_and(|(_, m, s)| m == modified && s == meta.len() as i64) {
+        if let (Some(key), Some((id, _, _))) = (identity, existing) {
+            tx.execute("INSERT INTO file_identity VALUES(?1,?2) ON CONFLICT(track_id) DO UPDATE SET identity=excluded.identity",params![id,key])?;
+        }
         report.unchanged += 1;
         return Ok(());
     }
@@ -266,16 +332,50 @@ fn index_file(
         Ok(mut track) => {
             track.id = existing.map_or(0, |(id, _, _)| id);
             let search = format!(
-                "{} {} {} {}",
-                track.title, track.artist, track.album, track.album_artist
+                "{} {} {} {} {}",
+                track.title, track.artist, track.album, track.album_artist, track.genre
             )
             .to_lowercase();
             tx.execute("INSERT INTO tracks(path,modified,size,metadata,search_text) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(path) DO UPDATE SET modified=excluded.modified,size=excluded.size,metadata=excluded.metadata,search_text=excluded.search_text", params![path_string, modified, meta.len() as i64, serde_json::to_string(&track)?, search])?;
+            tx.execute(
+                "INSERT OR IGNORE INTO track_stats(track_id) SELECT id FROM tracks WHERE path=?1",
+                [path_string.as_ref()],
+            )?;
+            if let Some(key) = identity {
+                tx.execute("INSERT INTO file_identity(track_id,identity) SELECT id,?1 FROM tracks WHERE path=?2 ON CONFLICT(track_id) DO UPDATE SET identity=excluded.identity",params![key,path_string])?;
+            }
             report.indexed += 1;
         }
         Err(e) => report.errors.push(format!("{}: {e:#}", path.display())),
     }
     Ok(())
+}
+fn file_identity(_path: &Path, _meta: &fs::Metadata) -> Option<String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Some(format!("{}:{}", _meta.dev(), _meta.ino()))
+    }
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::{
+            BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
+        };
+        let file = fs::File::open(_path).ok()?;
+        let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+            return None;
+        }
+        Some(format!(
+            "{}:{}:{}",
+            info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow
+        ))
+    }
+    #[cfg(not(any(unix, target_os = "windows")))]
+    {
+        None
+    }
 }
 pub fn is_audio(path: &Path) -> bool {
     path.extension().and_then(|s| s.to_str()).is_some_and(|s| {
@@ -375,6 +475,19 @@ fn read_track(path: &Path, cache: &Path) -> Result<Track> {
             album_peak: gain(ItemKey::ReplayGainAlbumPeak),
         },
         favorite: false,
+        genre: tag
+            .and_then(|t| t.genre())
+            .map(|s| s.into_owned())
+            .unwrap_or_default(),
+        bitrate: property
+            .audio_bitrate()
+            .or_else(|| property.overall_bitrate())
+            .unwrap_or(0),
+        rating: 0,
+        play_count: 0,
+        skip_count: 0,
+        added_at: 0,
+        last_played: None,
     })
 }
 fn cache_cover(bytes: &[u8], cache: &Path) -> Result<(String, [u8; 3])> {

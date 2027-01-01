@@ -1,0 +1,30 @@
+CoreAudio final checks · 2027-01-01
+Own quiet engineering signals only. Device inventory omitted.
+
+# audio_probe
+    Finished `dev` profile [unoptimized] target(s) in 13.74s
+     Running `target/debug/examples/audio_probe`
+Track 0: position=0.0000, stream_opens=1, underruns=0
+Track 1: position=0.0090, stream_opens=1, underruns=0
+Track 2: position=0.0180, stream_opens=1, underruns=0
+Track 3: position=0.0037, stream_opens=1, underruns=0
+Track 4: position=0.0127, stream_opens=1, underruns=0
+Track 5: position=0.0217, stream_opens=1, underruns=0
+Final: PlaybackStatus { playing: false, buffering: false, index: 5, position: 0.2, sample_rate: 44100, source_rate: 48000, device: "Внешние наушники", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 1, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 52920 }; FFT peak=0.4751
+
+# transport_probe
+    Finished `dev` profile [unoptimized] target(s) in 2.14s
+     Running `target/debug/examples/transport_probe`
+Seek 0.2: PlaybackStatus { playing: true, buffering: false, index: 0, position: 0.36253968253968255, sample_rate: 44100, source_rate: 48000, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 1, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 7168 }
+Seek 1.4: PlaybackStatus { playing: true, buffering: false, index: 0, position: 1.5857596371882086, sample_rate: 44100, source_rate: 48000, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 1, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 15360 }
+Seek 0.7: PlaybackStatus { playing: true, buffering: false, index: 0, position: 0.8857596371882086, sample_rate: 44100, source_rate: 48000, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 1, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 23552 }
+Seek 1.8: PlaybackStatus { playing: true, buffering: false, index: 0, position: 1.9857596371882087, sample_rate: 44100, source_rate: 48000, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 1, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 31744 }
+Final: PlaybackStatus { playing: true, buffering: false, index: 2, position: 1.0941496598639455, sample_rate: 44100, source_rate: 48000, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 2, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 257024 }
+
+# parity_probe
+    Finished `dev` profile [unoptimized] target(s) in 1.35s
+     Running `target/debug/examples/parity_probe`
+Crossfade: PlaybackStatus { playing: true, buffering: false, index: 0, position: 0.023219954648526078, sample_rate: 44100, source_rate: 44100, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 1, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 1024 }
+Crossfade: PlaybackStatus { playing: true, buffering: false, index: 1, position: 0.007755102040816327, sample_rate: 44100, source_rate: 48000, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 1, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 110592 }
+Crossfade: PlaybackStatus { playing: true, buffering: false, index: 2, position: 0.015510204081632653, sample_rate: 44100, source_rate: 44100, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 1, error: None, exclusive: false, direct_active: false, output_notice: None, rendered_frames: 221184 }
+Exclusive / fallback: PlaybackStatus { playing: true, buffering: false, index: 0, position: 0.7894784580498866, sample_rate: 44100, source_rate: 44100, device: "realme Buds Air8 Pro", backend: "CoreAudio · Shared", underruns: 0, stream_opens: 2, error: None, exclusive: false, direct_active: false, output_notice: Some("Exclusive → Shared: Device exposes no supported packed 16/32-bit stereo integer physical format at 44100 Hz"), rendered_frames: 431716 }

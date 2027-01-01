@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod demo;
+mod parity;
+mod shortcuts;
 mod smoke;
 #[cfg(target_os = "windows")]
 mod windows;
@@ -34,6 +36,10 @@ struct AppState {
     native_effect: Mutex<String>,
     media: Mutex<Option<MediaControls>>,
     running: Arc<AtomicBool>,
+    preferences: Mutex<parity::Preferences>,
+    watch_status: Mutex<String>,
+    hotkey_status: Mutex<String>,
+    statistics_generation: std::sync::atomic::AtomicU64,
 }
 type CommandResult<T> = std::result::Result<T, String>;
 fn error(e: impl std::fmt::Display) -> String {
@@ -49,6 +55,9 @@ struct Bootstrap {
     status: PlaybackStatus,
     devices: Vec<player_audio::engine::DeviceInfo>,
     native_effect: String,
+    preferences: parity::Preferences,
+    watch_status: String,
+    hotkey_status: String,
 }
 #[tauri::command]
 fn bootstrap(state: State<AppState>) -> CommandResult<Bootstrap> {
@@ -62,6 +71,9 @@ fn bootstrap(state: State<AppState>) -> CommandResult<Bootstrap> {
         status: state.engine.status(),
         devices: player_audio::engine::devices().unwrap_or_default(),
         native_effect: state.native_effect.lock().unwrap().clone(),
+        preferences: state.preferences.lock().unwrap().clone(),
+        watch_status: state.watch_status.lock().unwrap().clone(),
+        hotkey_status: state.hotkey_status.lock().unwrap().clone(),
     })
 }
 #[tauri::command]
@@ -170,7 +182,11 @@ fn set_queue_inner(
 }
 #[tauri::command]
 fn play_tracks(ids: Vec<i64>, index: usize, app: tauri::AppHandle) -> CommandResult<()> {
-    set_queue_inner(&app, &ids, index, 0., true).map_err(error)
+    set_queue_inner(&app, &ids, index, 0., true).map_err(error)?;
+    app.state::<AppState>()
+        .statistics_generation
+        .fetch_add(1, Ordering::Relaxed);
+    Ok(())
 }
 #[tauri::command]
 fn edit_queue(ids: Vec<i64>, index: usize, app: tauri::AppHandle) -> CommandResult<()> {
@@ -189,6 +205,11 @@ fn transport_inner(action: &str, app: &tauri::AppHandle) -> Result<()> {
             if queue.is_empty() {
                 return Ok(());
             }
+            if action == "next"
+                && let Some(t) = queue.get(status.index)
+            {
+                state.library.lock().unwrap().record_play(t.id, true)?;
+            }
             let index = if action == "next" {
                 (status.index + 1) % queue.len()
             } else if status.position > 3. {
@@ -200,6 +221,7 @@ fn transport_inner(action: &str, app: &tauri::AppHandle) -> Result<()> {
                 .engine
                 .load(queue.iter().map(Track::queued).collect(), index, 0.)?;
             state.engine.set_playing(true);
+            state.statistics_generation.fetch_add(1, Ordering::Relaxed);
         }
         _ => anyhow::bail!("Unknown transport action"),
     }
@@ -282,7 +304,10 @@ async fn import_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
             .dialog()
             .file()
             .set_title("Импорт пресета или плейлиста")
-            .add_filter("MusicBee / Playlist", &["sde", "ini", "m3u", "m3u8", "pls"])
+            .add_filter(
+                "EQ / Playlist",
+                &["sde", "ini", "txt", "json", "m3u", "m3u8", "pls"],
+            )
             .blocking_pick_file()
         else {
             return Ok(None);
@@ -293,7 +318,7 @@ async fn import_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
             .unwrap_or_default()
             .to_string_lossy()
             .to_lowercase();
-        if matches!(ext.as_str(), "sde" | "ini") {
+        if matches!(ext.as_str(), "sde" | "ini" | "txt" | "json") {
             let mut settings = player_library::import::import_eq(&path).map_err(error)?;
             let state = app.state::<AppState>();
             settings.volume = state.settings.lock().unwrap().volume;
@@ -502,6 +527,7 @@ fn start_events(app: tauri::AppHandle) {
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(shortcuts::plugin())
         .on_page_load(|webview, payload| {
             if cfg!(debug_assertions)
                 && std::env::var_os("LUMEN_SMOKE_TEST").is_some()
@@ -535,7 +561,23 @@ fn main() {
             save_playlist,
             import_file,
             mini_player,
-            restore_player
+            restore_player,
+            parity::set_preferences,
+            parity::smart_preview,
+            parity::save_smart_playlist,
+            parity::rate_track,
+            parity::find_duplicates,
+            parity::enqueue,
+            parity::get_lyrics,
+            parity::edit_tags,
+            parity::choose_cover,
+            parity::organize_preview,
+            parity::organize_apply,
+            parity::export_playlist,
+            parity::save_eq_profile,
+            parity::eq_profiles,
+            parity::apply_eq_profile,
+            parity::theater_mode
         ])
         .setup(|app| {
             let data = std::env::var_os("LUMEN_DATA_DIR")
@@ -550,6 +592,12 @@ fn main() {
                 .unwrap_or_default();
             let engine = Engine::new();
             engine.set_dsp(&settings)?;
+            let preferences = std::fs::read(data.join("preferences.json"))
+                .ok()
+                .and_then(|b| serde_json::from_slice::<parity::Preferences>(&b).ok())
+                .filter(|p| p.output.validate().is_ok())
+                .unwrap_or_default();
+            engine.set_output_options(&preferences.output)?;
             let window = app.get_webview_window("main").context("Main window")?;
             let effect = apply_backdrop(&window);
             app.manage(AppState {
@@ -561,8 +609,14 @@ fn main() {
                 native_effect: Mutex::new(effect),
                 media: Mutex::new(None),
                 running: Arc::new(AtomicBool::new(true)),
+                preferences: Mutex::new(preferences),
+                watch_status: Mutex::new("Подключение…".into()),
+                hotkey_status: Mutex::new(String::new()),
+                statistics_generation: std::sync::atomic::AtomicU64::new(0),
             });
             setup_media(app.handle());
+            shortcuts::setup(app.handle());
+            parity::start_library_services(app.handle().clone());
             start_events(app.handle().clone());
             Ok(())
         })

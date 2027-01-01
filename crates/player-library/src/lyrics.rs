@@ -1,0 +1,146 @@
+use anyhow::{Result, ensure};
+use lofty::{
+    config::ParsingMode,
+    file::TaggedFileExt,
+    id3::v2::{Frame, Id3v2Tag, SynchronizedTextFrame, TimestampFormat},
+    tag::TagType,
+};
+use serde::{Deserialize, Serialize};
+use std::{fs, path::Path};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Line {
+    pub at_ms: i64,
+    pub text: String,
+}
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Lyrics {
+    pub source: String,
+    pub lines: Vec<Line>,
+    pub plain: String,
+    pub synchronized: bool,
+}
+pub fn parse_lrc(text: &str) -> Lyrics {
+    let mut lines = vec![];
+    let mut offset = 0;
+    let mut plain = vec![];
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        let mut rest = line.trim();
+        let mut stamps = vec![];
+        while let Some(s) = rest.strip_prefix('[') {
+            let Some((tag, remaining)) = s.split_once(']') else {
+                break;
+            };
+            if let Some(v) = tag.strip_prefix("offset:") {
+                offset = v.parse::<i64>().unwrap_or(0).clamp(-3_600_000, 3_600_000);
+            } else if let Some((m, s)) = tag.split_once(':')
+                && let (Ok(m), Ok(s)) = (m.parse::<u32>(), s.parse::<f64>())
+                && s.is_finite()
+                && (0. ..60.).contains(&s)
+                && m <= 10000
+            {
+                stamps.push(i64::from(m) * 60000 + (s * 1000.).round() as i64);
+            }
+            rest = remaining;
+        }
+        if stamps.is_empty() {
+            if !rest.is_empty() {
+                plain.push(rest);
+            }
+        } else {
+            for at_ms in stamps {
+                lines.push(Line {
+                    at_ms,
+                    text: rest.to_owned(),
+                });
+            }
+        }
+    }
+    for l in &mut lines {
+        l.at_ms = (l.at_ms + offset).max(0);
+    }
+    lines.sort_by_key(|l| l.at_ms);
+    let synchronized = !lines.is_empty();
+    Lyrics {
+        source: String::new(),
+        plain: if synchronized {
+            lines
+                .iter()
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n")
+        } else {
+            plain.join("\n")
+        },
+        lines,
+        synchronized,
+    }
+}
+pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
+    let sidecar = path.with_extension("lrc");
+    if sidecar.is_file() {
+        ensure!(fs::metadata(&sidecar)?.len() <= 2_000_000, "LRC too large");
+        let mut l = parse_lrc(&fs::read_to_string(sidecar)?);
+        l.source = "LRC".into();
+        return Ok(l);
+    }
+    let file = lofty::read_from_path(path)?;
+    if let Some(tag) = file.tag(TagType::Id3v2) {
+        let native: Id3v2Tag = tag.clone().into();
+        for f in native.iter() {
+            if let Frame::Binary(b) = f
+                && b.id().as_str() == "SYLT"
+            {
+                let sylt =
+                    SynchronizedTextFrame::parse(&b.data, ParsingMode::BestAttempt, b.flags())?;
+                if sylt.timestamp_format == TimestampFormat::MS {
+                    let mut lines: Vec<_> = sylt
+                        .content
+                        .into_iter()
+                        .map(|(at, text)| Line {
+                            at_ms: i64::from(at),
+                            text,
+                        })
+                        .collect();
+                    lines.sort_by_key(|l| l.at_ms);
+                    return Ok(Lyrics {
+                        source: "SYLT".into(),
+                        plain: lines
+                            .iter()
+                            .map(|l| l.text.as_str())
+                            .collect::<Vec<_>>()
+                            .join("\n"),
+                        synchronized: true,
+                        lines,
+                    });
+                }
+            }
+        }
+    }
+    let mut l = parse_lrc(embedded.unwrap_or(""));
+    l.source = "Теги USLT / Lyrics".into();
+    Ok(l)
+}
+pub fn active_line(lines: &[Line], position_ms: i64) -> Option<usize> {
+    lines
+        .partition_point(|l| l.at_ms <= position_ms)
+        .checked_sub(1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn multiple_stamps_offset_and_seek() {
+        let l =
+            parse_lrc("[ar:Test]\n[00:01.25][00:04.000]First\n[00:02.500]Second\n[offset:-250]");
+        assert_eq!(
+            l.lines.iter().map(|l| l.at_ms).collect::<Vec<_>>(),
+            vec![1000, 2250, 3750]
+        );
+        assert_eq!(active_line(&l.lines, 0), None);
+        assert_eq!(active_line(&l.lines, 2250), Some(1));
+        assert_eq!(active_line(&l.lines, 1000), Some(0));
+        assert!(!parse_lrc("[99:99]bad\nplain").synchronized);
+    }
+}

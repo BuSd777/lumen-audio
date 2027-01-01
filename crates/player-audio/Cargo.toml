@@ -16,6 +16,14 @@ rubato = { version = "0.16.2", default-features = false }
 rustfft = "6.4"
 rtrb = "0.3"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-audio = "0.3"
+objc2-core-audio-types = "0.3"
+objc2-core-foundation = "0.3"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Win32_Media_Audio", "Win32_Media_Multimedia", "Win32_System_Com", "Win32_System_Threading"] }
+
 [dev-dependencies]
 hound = "3.5"
 tempfile = "3"
