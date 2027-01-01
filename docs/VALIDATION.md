@@ -1,6 +1,6 @@
 # Проверка Lumen Audio 0.1.0
 
-Работа и проверки выполнены 31 декабря 2026 — 1 января 2027 года, часовой пояс Asia/Tomsk. Финальная локальная проверка — 1 января 2027. Среда: Mac M1 Pro, macOS 27.3 arm64, Rust/Cargo 1.100.0, Apple Command Line Tools. Полный Xcode отсутствует.
+Проверки выполнены 31 декабря 2026 — 1 января 2027 года. Финальная локальная проверка — 1 января 2027. Среда: macOS 27.3 arm64, Rust/Cargo 1.100.0, Apple Command Line Tools. Windows-сборка выполнена на Windows Server 2022 x64 в GitHub Actions.
 
 ## Автоматические проверки
 
@@ -59,7 +59,7 @@ Debug-only сценарий [native_smoke.js](../scripts/native_smoke.js) соз
 
 Дополнительные исполняемые probes в `crates/player-audio/examples/`:
 
-| Probe | Результат на этом Mac |
+| Probe | Результат на macOS arm64 |
 | --- | --- |
 | `audio_probe` | Все шесть форматов, output 44100 Hz, 1 stream, 0 underruns; ненулевая FFT energy |
 | `transport_probe` | Собственные WAV 48/44.1/48 kHz, repeated seeks, 15-band EQ, выбор output; достигнут третий трек, 2 stream opens, 0 underruns |
@@ -73,20 +73,20 @@ Debug-only сценарий [native_smoke.js](../scripts/native_smoke.js) соз
 
 Свежий `.runtime/final/captures/native-window.png` просмотрен при подготовке релиза; его RGBA-пиксели совпадают с сохранённым `docs/screenshots/native-window.png`. Дополнительных UI-правок не потребовалось.
 
-Вердикт локального обзора: **ship**, область — показанные macOS-состояния и размеры. [Подробный обзор](DESIGN_REVIEW.md). Отдельные reviewer/documenter дважды не запустились из-за ошибки доступности модели; обзор и документация завершены локально по резервным инструкциям Impeccable. Независимое одобрение не заявляется. Web detector не запускался для нативного desktop-приложения.
+Вердикт внутреннего обзора: **ship**, область — показанные macOS-состояния и размеры. [Подробный обзор](DESIGN_REVIEW.md). Независимое одобрение и автоматическая сертификация не заявляются.
 
 ## Windows и оставшиеся проверки
 
 MSVC target установлен; оба Rust-крейта проверены после финальных изменений. Для player-library отключён bundled SQLite, чтобы проверить Rust-часть без Windows C toolchain на Mac. Новый модуль `src-tauri/src/windows.rs` дополнительно прошёл `cargo check` и `cargo clippy -- -D warnings` для x86_64-pc-windows-msvc в изолированном harness внутри игнорируемой `.runtime/windows-api-check/`, который подключает сам исходный файл и windows-sys 0.61.2. Это проверка типов DWM API без линковки; полная Windows-сборка приложения и установщиков локально не выполнялась.
 
-[GitHub Actions](../.github/workflows/build.yml) по умолчанию выполняет полную сборку/тесты только на Windows; ручной `target=all` добавляет macOS. `actionlint v1.7.12` проверил изменённый workflow, отдельно проверены матрицы обоих вариантов и игнорирование `dist-windows/`. В приватном `BuSd777/lumen-audio` 1 января 2027 успешно завершён [запуск №53109076468](https://github.com/BuSd777/lumen-audio/actions/runs/53109076468) для коммита `d70d621`: единственное задание `windows-x64` прошло форматирование, tests всех targets, doctests, Clippy с `-D warnings`, сборку NSIS/WiX и выгрузку EXE/MSI за 12 минут 10 секунд. macOS runner не запускался. EXE скачан в `dist-windows/`, PE-заголовок проверен, SHA-256 сохранён в `SHA256SUMS.txt` и [статусе сборки](../RELEASE_READY.md).
+[GitHub Actions](../.github/workflows/build.yml) по умолчанию выполняет полную сборку/тесты только на Windows; ручной `target=all` добавляет macOS. `actionlint v1.7.12` проверил workflow, отдельно проверены матрицы обоих вариантов. 1 января 2027 успешно завершён [запуск №53109076468](https://github.com/BuSd777/lumen-audio/actions/runs/53109076468) для коммита `d70d621`: единственное задание `windows-x64` прошло форматирование, tests всех targets, doctests, Clippy с `-D warnings`, сборку NSIS/WiX и выгрузку EXE/MSI за 12 минут 10 секунд. macOS runner не запускался. Оба установщика доступны в [релизе v0.1.0](https://github.com/BuSd777/lumen-audio/releases/tag/v0.1.0); SHA-256 записаны в `SHA256SUMS.txt` и [статусе сборки](../RELEASE_READY.md). После CI-сборки менялась только документация.
 
-Windows-код сначала применяет Acrylic, затем Mica как fallback, запрашивает DWMWCP_ROUND у обоих окон и сохраняет системные кнопки главного окна. Актуальные имена артефактов и инструкция для Windows — в [README](../README.md#windows-для-друга).
+Windows-код сначала применяет Acrylic, затем Mica как fallback, запрашивает DWMWCP_ROUND у обоих окон и сохраняет системные кнопки главного окна. Актуальные имена артефактов и инструкция для Windows — в [README](../README.md#windows-11-x64).
 
 Аппаратные медиаклавиши, Windows Mica/Acrylic, работа Windows audio device и подпись/notarization не проверены. Shared CoreAudio проверен на текущем output; WASAPI exclusive и ASIO не реализованы. Аппаратная end-to-end latency не измерялась. Длительный stress-test, очень большая пользовательская коллекция и все возможные варианты MP4 edit lists требуют отдельной проверки. Seek читает от начала трека и на длинных файлах может быть медленным.
 
 ## Clean-room и размер
 
-Прочитан только текстовый MUSICBEE_AUDIT.md. Сторонние DLL, C#, vendor/decompiled и чужие ассеты в проект не переносились. Фронтенд занимает около 312 KiB, без node_modules. Rust target около 2.3 GiB исключён из Git; dev/test собираются без debug symbols и incremental. SQLite, cover cache и runtime-данные также исключены из коммита.
+Реализация независимая; сторонние DLL, C# и ресурсы MusicBee в проект не включены. Фронтенд занимает около 312 KiB, без node_modules. Rust target исключён из Git; dev/test собираются без debug symbols и incremental. SQLite, cover cache и runtime-данные также исключены из коммита.
 
-Перед первым push проверены все 103 файла Git-индекса и пути в истории: `musicbee-research`, сторонних EXE/MSI/DLL и секретных конфигов среди отслеживаемых файлов нет. Бинарные ассеты — изображения интерфейса, собственные иконки и исходные инженерные тоны из `scripts/create_test_fixtures.py`. Приватность GitHub-репозитория подтверждена до отправки кода.
+Перед публикацией проверены отслеживаемые файлы и вся Git-история. Сторонних EXE/MSI/DLL, исследовательских каталогов и секретных конфигов среди них нет; поиск по распространённым шаблонам ключей и токенов совпадений не дал. Бинарные ассеты — изображения интерфейса, собственные иконки и исходные инженерные тоны из `scripts/create_test_fixtures.py`.

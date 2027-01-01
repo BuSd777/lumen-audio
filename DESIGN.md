@@ -157,7 +157,7 @@ Mini-Player — отдельное окно 460×112 с капсулой выс�
 
 ## Elevation & Depth
 
-Нативный слой использует NSGlassEffectView на macOS 26+ с NSVisualEffectView fallback; Windows-код выбирает Mica и затем Acrylic. Эти платформенные материалы дополняются локальным `blur(34px) saturate(180%)` и мягким внутренним бликом. Windows-вариант ещё требует визуальной проверки.
+Нативный слой использует NSGlassEffectView на macOS 26+ с NSVisualEffectView fallback; Windows-код выбирает Acrylic и затем Mica. Эти платформенные материалы дополняются локальным `blur(34px) saturate(180%)` и мягким внутренним бликом. Windows-вариант ещё требует визуальной проверки.
 
 ### Shadow Vocabulary
 

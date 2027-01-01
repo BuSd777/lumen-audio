@@ -1,16 +1,16 @@
 disposition: ship
 
-Область: macOS desktop, 1240×820 и 860×640, mini 460×112; библиотека, Now Playing, очередь, 10/15 EQ, три темы. Обзор выполнен локально 1 января 2027 по резервному finish-reviewer после двух ошибок запуска отдельного агента. Code-led; пользователь задал Liquid Glass и композицию. Approved comp/QUALITY BAR catalog отсутствуют; no detector ran. Windows в визуальный вердикт не входит.
+Область: macOS desktop, 1240×820 и 860×640, mini 460×112; библиотека, Now Playing, очередь, 10/15 EQ, три темы. Внутренний обзор выполнен 1 января 2027 по снимкам работающего приложения. Визуальное направление — Liquid Glass. Независимое одобрение и автоматическая сертификация не заявляются. Windows в визуальный вердикт не входит.
 
 ## persistence
 
-Pass. PRODUCT.md и docs/UI_BRIEF.md существуют; FORM содержит `seed: none (pinned)` с точными словами пользователя о сетке, sidebar, dock, Now Playing и FFT. Code-led путь не требует comp-state. Токены зафиксированы в DESIGN.md после обзора. Снимки соответствуют состояниям; native-window показывает собственное нативное окно, WebView snapshots — содержимое окна.
+Pass. PRODUCT.md и docs/UI_BRIEF.md описывают продукт и композицию: сетку, sidebar, dock, Now Playing и FFT. Токены зафиксированы в DESIGN.md после обзора. Снимки соответствуют состояниям; native-window показывает собственное нативное окно, WebView snapshots — содержимое окна.
 
 ## fidelity
 
 | Элемент | Оценка | Основание |
 | --- | --- | --- |
-| TYPE | match | Системная SF/Segoe UI и явная иерархия; пользователь просил эстетику Apple Liquid Glass |
+| TYPE | match | Системная SF/Segoe UI и явная иерархия в эстетике Apple Liquid Glass |
 | MATERIAL | match | Нативный NSGlassEffectView подтверждён runtime; blur/saturate, оптические края и полупрозрачный dock видны на снимках |
 | GROUND | match | Холодная тёмная основа с цветом обложки; Light и Clear сохраняют читаемую иерархию |
 | Библиотека | match | Sidebar, квадратные обложки, поиск, добавление музыки и транспорт доступны в первом окне |

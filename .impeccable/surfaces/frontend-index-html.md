@@ -6,7 +6,7 @@ related_targets: ["frontend/mini.html"]
 ---
 
 # Lumen Audio: desktop player
-Mode: Operate. Code-led. Пользователь слушает вечером дома: Dark Glass по умолчанию, Light/Clear доступны постоянно.
+Desktop-приложение для локальной коллекции: Dark Glass по умолчанию, Light Glass и Clear доступны постоянно.
 
 ## Direction contract
 **THESIS:** Коллекция и текущая обложка окрашивают настоящее полупрозрачное окно; библиотека, очередь и звук доступны в один шаг.
@@ -17,6 +17,6 @@ Mode: Operate. Code-led. Пользователь слушает вечером 
 
 **FIRST VIEWPORT:** Нативные traffic lights и поисковая строка сверху, sidebar слева, сетка квадратных обложек в рабочей области, плавающий транспорт снизу. В Now Playing крупная обложка слева и текущий трек с живой FFT-волной справа. Signature interaction: цвет обложки мягко перетекает через размытую амбиент-подложку и оптические границы.
 
-**FORM:** seed: none (pinned). Пользователь: «Библиотека (альбомы в красивой сетке, треки, умный поиск, очередь воспроизведения)»; «Стеклянные поверхности (пилюли, сайдбар, нижний плавающий док плеера, панель EQ)»; «Режим Now Playing (крупная обложка … 60 FPS FFT-визуализатор)».
+**FORM:** seed: none (pinned). Сетка альбомов, треки, поиск и очередь; стеклянные пилюли, sidebar, плавающий dock и панель EQ; Now Playing с крупной обложкой и FFT-визуализатором.
 
-**FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
+**FINISH:** Обзор показанных состояний, зафиксированные ограничения, DESIGN.md и сведения о происхождении каждого растрового ассета.
