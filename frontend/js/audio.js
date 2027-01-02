@@ -7,7 +7,7 @@ export const terminal=status=>['completed','failed','cancelled'].includes(status
 const number=(id,label,value,min,max,step='0.1')=>'<label class="tag-field">'+label+'<input id="'+id+'" type="number" value="'+value+'" min="'+min+'" max="'+max+'" step="'+step+'" required></label>';
 export class AudioTools {
  constructor(parity){this.p=parity;this.tab='signal';this.lastPoll=0;this.plan=null;this.ffmpeg=null;this.busy=false;this.revision=0;
-  const nav=parity.app.querySelector('.sidebar nav'),b=document.createElement('button');b.className='nav-item';b.dataset.view='audio';b.title='Аудиоинструменты · Signal Path, DSP, ReplayGain, конвертер';b.innerHTML=icon('wave')+'<span>Аудио и DSP</span>';b.onclick=()=>parity.navTo('audio');nav.append(b);
+  const nav=parity.app.querySelector('.sidebar nav'),b=document.createElement('button');b.className='nav-item';b.dataset.view='audio';b.title='Аудиоинструменты · Signal Path, DSP, ReplayGain, конвертер';b.innerHTML=icon('eq')+'<span>Аудио и DSP</span>';b.onclick=()=>parity.navTo('audio');nav.append(b);
  }
  render(view){if(view!=='audio')return false;this.revision++;const p=this.p;
   p.main.innerHTML='<div class="view-head"><div><h1>Аудиоинструменты</h1><p class="view-subtitle">Точный тракт. Свои настройки. Ваша коллекция.</p></div></div><nav class="audio-tabs" aria-label="Аудиоинструменты">'+Object.entries({signal:'Signal Path',rack:'DSP / AutoEQ',loudness:'ReplayGain 2',converter:'Конвертер'}).map(([key,label])=>'<button data-audio-tab="'+key+'" class="'+(this.tab===key?'active':'')+'" aria-pressed="'+(this.tab===key)+'">'+label+'</button>').join('')+'</nav><section id="audio-content" aria-live="polite"></section>';

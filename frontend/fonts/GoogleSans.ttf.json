@@ -1,0 +1,11 @@
+{
+  "family": "Google Sans",
+  "source": "https://github.com/google/fonts/tree/d4eb04601981780781306966afb88e876652bab4/ofl/googlesans",
+  "upstream": "https://github.com/googlefonts/googlesans",
+  "upstream_commit": "5c8f512c5fb42a7be099b951a7c097f96209c78e",
+  "license": "SIL OFL 1.1",
+  "sha256": "d0a87d835a944b8b40d0e82a5651bb59ab97b936a2aeed5946eb57e7b2a3a90a",
+  "bytes": 4974940,
+  "coverage": "Cyrillic А-Яа-яЁё is verified from the actual cmap by scripts/zw3lyy_ui.test.mjs",
+  "modified": false
+}

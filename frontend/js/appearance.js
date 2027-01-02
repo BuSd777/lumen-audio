@@ -1,7 +1,7 @@
 import {fontScale} from './beta2_model.js';
 import {artwork,invoke} from './bridge.js';
-export const builtInFonts={nunito:'Nunito Sans',manrope:'Manrope',rubik:'Rubik',golos:'Golos Text'};
-const fontFamilies={nunito:'Lumen Nunito',manrope:'Lumen Manrope',rubik:'Lumen Rubik',golos:'Lumen Golos'};
+export const builtInFonts={nunito:'Nunito Sans',manrope:'Manrope',rubik:'Rubik',golos:'Golos Text',google:'Google Sans'};
+const fontFamilies={nunito:'Lumen Nunito',manrope:'Lumen Manrope',rubik:'Lumen Rubik',golos:'Lumen Golos',google:'Lumen Google Sans'};
 const palettes=new Map(),loadedFonts=new Map();let ambientRequest=0;
 export function coverPalette(pixels,fallback=[132,132,132]){
  const buckets=new Map();

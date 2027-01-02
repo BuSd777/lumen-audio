@@ -8,7 +8,14 @@ use windows_sys::Win32::{
 };
 
 pub(super) fn round_corners(hwnd: HWND) -> Result<(), i32> {
-    let preference = DWMWCP_ROUND;
+    set_corners(hwnd, DWMWCP_ROUND)
+}
+
+pub(super) fn square_corners(hwnd: HWND) -> Result<(), i32> {
+    set_corners(hwnd, DWMWCP_DONOTROUND)
+}
+
+fn set_corners(hwnd: HWND, preference: DWM_WINDOW_CORNER_PREFERENCE) -> Result<(), i32> {
     // SAFETY: The caller supplies a live Tauri HWND. DWM copies the correctly sized
     // preference synchronously; no pointer to this stack value is retained.
     let result = unsafe {

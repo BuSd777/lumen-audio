@@ -1,4 +1,20 @@
-/** @typedef {{id:number, album:string, album_artist:string, artist:string, title?:string, year?:number, disc?:number, track_number?:number}} LibraryTrack */
+/** @typedef {{id:number, album:string, album_artist:string, artist:string, title?:string, year?:number, disc?:number, track_number?:number, artwork?:string|null}} LibraryTrack */
+/** @param {number} count @param {string} one @param {string} few @param {string} many */
+export function countRu(count,one,few,many){
+ const n=Math.abs(Math.trunc(count)),last=n%10,teen=n%100;
+ return count+' '+(teen>=11&&teen<=14?many:last===1?one:last>=2&&last<=4?few:many);
+}
+/** @param {number} count */
+export const trackCount=count=>countRu(count,'трек','трека','треков');
+/** @param {number} count */
+export const albumCount=count=>countRu(count,'альбом','альбома','альбомов');
+/** @template {LibraryTrack} T @param {T[]} tracks */
+export function artistGroups(tracks){
+ /** @type {Map<string,T[]>} */
+ const groups=new Map();
+ for(const track of tracks){const list=groups.get(track.artist)||[];list.push(track);groups.set(track.artist,list);}
+ return [...groups].sort(([a],[b])=>a.localeCompare(b,'ru')).map(([name,list])=>({name,tracks:list,cover:list.find(t=>t.artwork)||list[0],albums:new Set(list.map(t=>t.album_artist+'\0'+t.album)).size}));
+}
 /** @template {LibraryTrack} T @param {T[]} tracks @returns {T[]} */
 export function albumTracks(tracks) {
  return [...tracks].sort((a,b)=>(a.disc||1)-(b.disc||1)||(a.track_number||Number.MAX_SAFE_INTEGER)-(b.track_number||Number.MAX_SAFE_INTEGER)||a.id-b.id);

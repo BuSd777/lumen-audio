@@ -671,6 +671,7 @@ fn main() {
             parity::set_preferences,
             parity::set_spectrum_mode,
             parity::set_font_preferences,
+            parity::set_lyrics_offset,
             parity::smart_preview,
             parity::save_smart_playlist,
             parity::rate_track,

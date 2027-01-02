@@ -18,6 +18,7 @@ pub struct Preferences {
     pub startup: crate::session::Startup,
     pub output_device: Option<String>,
     pub online_lyrics: bool,
+    pub lyrics_offsets_ms: HashMap<i64, i32>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -71,13 +72,13 @@ pub struct FontPreferences {
     pub lyrics_font_scale: u16,
 }
 fn valid_font_scale(scale: u16) -> bool {
-    (85..=130).contains(&scale) && scale.is_multiple_of(5)
+    (85..=150).contains(&scale) && scale.is_multiple_of(5)
 }
 #[tauri::command]
 pub fn set_font_preferences(fonts: FontPreferences, app: tauri::AppHandle) -> CommandResult<()> {
     let state = app.state::<AppState>();
     if !valid_font_scale(fonts.ui_font_scale) || !valid_font_scale(fonts.lyrics_font_scale) {
-        return Err("Масштаб шрифта: 85–130%, шаг 5%".into());
+        return Err("Масштаб шрифта: 85–150%, шаг 5%".into());
     }
     if !crate::typography::valid_font(&state.data, &fonts.ui_font)
         || !crate::typography::valid_font(&state.data, &fonts.lyrics_font)
@@ -91,6 +92,28 @@ pub fn set_font_preferences(fonts: FontPreferences, app: tauri::AppHandle) -> Co
         next.appearance.lyrics_font = fonts.lyrics_font;
         next.appearance.ui_font_scale = fonts.ui_font_scale;
         next.appearance.lyrics_font_scale = fonts.lyrics_font_scale;
+        player_library::storage::save(&state.data.join("preferences.json"), &next)
+            .map_err(error)?;
+        *current = next.clone();
+        next
+    };
+    let _ = app.emit("preferences-changed", preferences);
+    Ok(())
+}
+#[tauri::command]
+pub fn set_lyrics_offset(id: i64, offset_ms: i32, app: tauri::AppHandle) -> CommandResult<()> {
+    if !(-60_000..=60_000).contains(&offset_ms) || offset_ms % 10 != 0 {
+        return Err("Сдвиг текста должен быть кратен 0.01 с и находиться в пределах ±60 с".into());
+    }
+    let state = app.state::<AppState>();
+    let preferences = {
+        let mut current = state.preferences.lock().unwrap();
+        let mut next = current.clone();
+        if offset_ms == 0 {
+            next.lyrics_offsets_ms.remove(&id);
+        } else {
+            next.lyrics_offsets_ms.insert(id, offset_ms);
+        }
         player_library::storage::save(&state.data.join("preferences.json"), &next)
             .map_err(error)?;
         *current = next.clone();
@@ -120,7 +143,7 @@ pub fn set_preferences(preferences: Preferences, app: tauri::AppHandle) -> Comma
     if !valid_font_scale(preferences.appearance.ui_font_scale)
         || !valid_font_scale(preferences.appearance.lyrics_font_scale)
     {
-        return Err("Масштаб шрифта: 85–130%, шаг 5%".into());
+        return Err("Масштаб шрифта: 85–150%, шаг 5%".into());
     }
     if !matches!(
         preferences.appearance.theme.as_str(),
@@ -582,10 +605,28 @@ pub fn apply_eq_profile(name: String, app: tauri::AppHandle) -> CommandResult<St
 }
 #[tauri::command]
 pub fn theater_mode(enabled: bool, app: tauri::AppHandle) -> CommandResult<()> {
-    app.get_webview_window("main")
-        .ok_or("No main window")?
-        .set_fullscreen(enabled)
-        .map_err(error)
+    let window = app.get_webview_window("main").ok_or("No main window")?;
+    // Paint an opaque base before the native fullscreen transition starts.
+    window
+        .set_background_color(Some(tauri::window::Color(
+            16,
+            26,
+            34,
+            if enabled { 255 } else { 0 },
+        )))
+        .map_err(error)?;
+    #[cfg(target_os = "windows")]
+    if let Ok(hwnd) = window.hwnd() {
+        let result = if enabled {
+            crate::windows::square_corners(hwnd.0)
+        } else {
+            crate::windows::round_corners(hwnd.0)
+        };
+        if let Err(result) = result {
+            log::warn!("Fullscreen DWM corners unavailable: HRESULT {result:#010x}");
+        }
+    }
+    window.set_fullscreen(enabled).map_err(error)
 }
 
 pub fn start_library_services(app: tauri::AppHandle) {
@@ -698,6 +739,7 @@ mod spectrum_preferences_tests {
         assert_eq!(old.appearance.lyrics_font_scale, 100);
         assert!(!old.appearance.show_online_services);
         assert!(!old.appearance.show_lastfm);
+        assert!(old.lyrics_offsets_ms.is_empty());
         for mode in [
             SpectrumMode::Bars,
             SpectrumMode::Fft,
@@ -709,22 +751,26 @@ mod spectrum_preferences_tests {
             let mut preferences = old.clone();
             preferences.appearance.spectrum_mode = Some(mode);
             preferences.appearance.ui_font_scale = 85;
-            preferences.appearance.lyrics_font_scale = 130;
+            preferences.appearance.lyrics_font_scale = 150;
+            preferences.lyrics_offsets_ms.insert(7, -100);
             let json = serde_json::to_vec(&preferences).unwrap();
             let restored: Preferences = serde_json::from_slice(&json).unwrap();
             assert_eq!(restored.appearance.spectrum_mode, Some(mode));
             assert_eq!(restored.appearance.theme, "light");
             assert_eq!(restored.appearance.ui_font_scale, 85);
-            assert_eq!(restored.appearance.lyrics_font_scale, 130);
+            assert_eq!(restored.appearance.lyrics_font_scale, 150);
+            assert_eq!(restored.lyrics_offsets_ms.get(&7), Some(&-100));
         }
         assert!(serde_json::from_str::<SpectrumMode>(r#""unknown""#).is_err());
     }
     #[test]
     fn font_scales_accept_only_bounded_five_percent_steps() {
-        for value in [85, 90, 95, 100, 105, 110, 115, 120, 125, 130] {
+        for value in [
+            85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150,
+        ] {
             assert!(valid_font_scale(value));
         }
-        for value in [0, 84, 86, 99, 131, u16::MAX] {
+        for value in [0, 84, 86, 99, 151, u16::MAX] {
             assert!(!valid_font_scale(value));
         }
     }

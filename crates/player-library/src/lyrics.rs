@@ -43,7 +43,23 @@ fn mpeg_timing(path: &Path) -> Option<(u64, u64)> {
 #[path = "lyrics_lrc.rs"]
 mod lrc;
 pub use lrc::parse_lrc;
+// Richest local source wins; ties preserve sidecar > embedded metadata > other tags.
+fn lyrics_rank(lyrics: &Lyrics) -> u8 {
+    if lyrics.lines.iter().any(|line| !line.words.is_empty()) {
+        3
+    } else if lyrics.synchronized {
+        2
+    } else {
+        u8::from(!lyrics.plain.trim().is_empty())
+    }
+}
+fn prefer_local(best: &mut Lyrics, candidate: Lyrics) {
+    if lyrics_rank(&candidate) > lyrics_rank(best) {
+        *best = candidate;
+    }
+}
 pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
+    let mut best = Lyrics::default();
     let mut sidecar = path.with_extension("lrc");
     if !sidecar.is_file()
         && let Some(parent) = path.parent()
@@ -65,11 +81,23 @@ pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
     }
     if sidecar.is_file() {
         ensure!(fs::metadata(&sidecar)?.len() <= 2_000_000, "LRC too large");
-        let mut l = parse_lrc(&fs::read_to_string(sidecar)?);
-        l.source = "LRC".into();
-        return Ok(l);
+        if let Ok(text) = fs::read_to_string(sidecar) {
+            let mut lyrics = parse_lrc(&text);
+            lyrics.source = "LRC".into();
+            prefer_local(&mut best, lyrics);
+        }
     }
-    let file = lofty::read_from_path(path)?;
+    let mut lyrics = parse_lrc(embedded.unwrap_or(""));
+    lyrics.source = "Теги USLT / Lyrics".into();
+    prefer_local(&mut best, lyrics);
+    if lyrics_rank(&best) == 3 {
+        return Ok(best);
+    }
+    let file = match lofty::read_from_path(path) {
+        Ok(file) => file,
+        Err(_) if lyrics_rank(&best) > 0 => return Ok(best),
+        Err(error) => return Err(error.into()),
+    };
     if let Some(tag) = file.tag(TagType::Id3v2) {
         let native: Id3v2Tag = tag.clone().into();
         for f in native.iter() {
@@ -102,33 +130,30 @@ pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
                     if lines.is_empty() {
                         continue;
                     }
-                    return Ok(Lyrics {
-                        source: "SYLT".into(),
-                        plain: lines
-                            .iter()
-                            .map(|l| l.text.as_str())
-                            .collect::<Vec<_>>()
-                            .join("\n"),
-                        synchronized: true,
-                        lines,
-                    });
+                    prefer_local(
+                        &mut best,
+                        Lyrics {
+                            source: "SYLT".into(),
+                            plain: lines
+                                .iter()
+                                .map(|l| l.text.as_str())
+                                .collect::<Vec<_>>()
+                                .join("\n"),
+                            synchronized: true,
+                            lines,
+                        },
+                    );
                 }
             }
         }
     }
-    let mut fallback = Lyrics::default();
     if let Some(tag) = file.tag(TagType::VorbisComments) {
         let native: lofty::ogg::tag::VorbisComments = tag.clone().into();
         for key in ["SYNCEDLYRICS", "LYRICS", "UNSYNCEDLYRICS"] {
             for text in native.get_all(key) {
                 let mut lyrics = parse_lrc(text);
                 lyrics.source = format!("Vorbis {key}");
-                if lyrics.synchronized {
-                    return Ok(lyrics);
-                }
-                if fallback.plain.is_empty() {
-                    fallback = lyrics;
-                }
+                prefer_local(&mut best, lyrics);
             }
         }
     }
@@ -145,20 +170,11 @@ pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
                     _ => "Встроенный текст",
                 }
                 .into();
-                if lyrics.synchronized {
-                    return Ok(lyrics);
-                }
-                if fallback.plain.is_empty() {
-                    fallback = lyrics;
-                }
+                prefer_local(&mut best, lyrics);
             }
         }
     }
-    if fallback.plain.is_empty() {
-        fallback = parse_lrc(embedded.unwrap_or(""));
-        fallback.source = "Теги USLT / Lyrics".into();
-    }
-    Ok(fallback)
+    Ok(best)
 }
 pub fn active_line(lines: &[Line], position_ms: i64) -> Option<usize> {
     lines
@@ -169,6 +185,36 @@ pub fn active_line(lines: &[Line], position_ms: i64) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn enhanced_local_text_wins_over_line_timing_and_plain_sidecars() {
+        let dir = tempfile::tempdir().unwrap();
+        let audio = dir.path().join("track.wav");
+        let sidecar = audio.with_extension("lrc");
+        let enhanced = "[00:01.00]<00:01.10>Тихий <00:01.60>свет";
+        for text in ["Обычный локальный текст", "[00:01.00]Построчный текст"]
+        {
+            fs::write(&sidecar, text).unwrap();
+            let lyrics = load(&audio, Some(enhanced)).unwrap();
+            assert_eq!(lyrics.lines[0].words.len(), 2);
+            assert_eq!(lyrics.source, "Теги USLT / Lyrics");
+        }
+        fs::write(&sidecar, enhanced).unwrap();
+        let lyrics = load(&audio, Some("[00:01.00]Embedded line timing")).unwrap();
+        assert_eq!(lyrics.lines[0].words[1].at_ms, 1600);
+        assert_eq!(lyrics.source, "LRC");
+    }
+    #[test]
+    fn source_priority_never_downgrades_explicit_word_timing() {
+        let mut best = parse_lrc("[00:01.00]Line timed");
+        prefer_local(
+            &mut best,
+            parse_lrc("[00:01.00]<00:01.10>Word <00:01.70>timed"),
+        );
+        prefer_local(&mut best, parse_lrc("[00:01.00]Other line timed"));
+        prefer_local(&mut best, parse_lrc("Plain text"));
+        assert_eq!(best.lines[0].words.len(), 2);
+        assert_eq!(best.lines[0].words[1].at_ms, 1700);
+    }
     #[test]
     fn enhanced_lrc_keeps_word_timing_offset_and_plain_text() {
         let l = parse_lrc(

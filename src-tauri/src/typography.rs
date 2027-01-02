@@ -30,7 +30,8 @@ fn safe_id(id: &str) -> bool {
         && matches!(ext, "ttf" | "otf" | "woff2")
 }
 pub fn valid_font(data: &Path, id: &str) -> bool {
-    matches!(id, "nunito" | "manrope" | "rubik" | "golos") || list(data).iter().any(|f| f.id == id)
+    matches!(id, "nunito" | "manrope" | "rubik" | "golos" | "google")
+        || list(data).iter().any(|f| f.id == id)
 }
 pub(crate) fn import(data: &Path, source: &Path) -> Result<UserFont> {
     ensure!(

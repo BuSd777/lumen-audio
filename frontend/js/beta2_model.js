@@ -1,6 +1,6 @@
 import {albums} from './library_model.js';
 /** @param {unknown} value */
-export const fontScale=value=>Math.max(85,Math.min(130,Math.round((Number(value)||100)/5)*5));
+export const fontScale=value=>Math.max(85,Math.min(150,Math.round((Number(value)||100)/5)*5));
 /** @param {import('./library_model.js').LibraryTrack[]} tracks @param {string} query */
 export function groupedSearch(tracks,query){
  const q=query.trim().normalize('NFKC').toLocaleLowerCase();

@@ -2,7 +2,11 @@ const paths = {
  radio:'<rect x="3" y="8" width="18" height="13" rx="3"/><path d="m6 8 12-5M7 12h10M7 17h2"/><circle cx="16" cy="17" r="2"/>',
  podcast:'<circle cx="12" cy="9" r="2"/><path d="M9 21v-6a3 3 0 0 1 6 0v6M5 15a9 9 0 1 1 14 0M7 12a5 5 0 1 1 10 0"/>',
  device:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4M10 5h4"/>',
- settings:'<circle cx="12" cy="12" r="3"/><path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3Z"/>',
+ settings:'<path d="M9 3h6l.5 3 2 1.2 2.5-.9 2 3.4L20 12l2 2.3-2 3.4-2.5-.9-2 1.2-.5 3H9l-.5-3-2-1.2-2.5.9-2-3.4L4 12 2 9.7l2-3.4 2.5.9 2-1.2Z"/><circle cx="12" cy="12" r="3"/>',
+ browser:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M3 9h18"/>',
+ copies:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+ playing:'<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke="none"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
  play:'<path d="m9 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',
  next:'<path d="m5 5 10 7-10 7Z" fill="currentColor" stroke="none"/><path d="M19 5v14"/>',previous:'<path d="m19 5-10 7 10 7Z" fill="currentColor" stroke="none"/><path d="M5 5v14"/>',
  library:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="11" y="4" width="4" height="16" rx="1.5"/><path d="m18 4 3 16"/>',
@@ -16,6 +20,7 @@ const paths = {
  volume:'<path d="M11 4 5 9H2v6h3l6 5Z"/><path d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
  mini:'<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="11" y="12" width="8" height="6" rx="1" fill="currentColor" stroke="none"/>',
  close:'<path d="m6 6 12 12M6 18 18 6"/>',expand:'<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
+ collapse:'<path d="M3 8h5V3m8 0v5h5M8 21v-5H3m18 0h-5v5"/>',
  arrow:'<path d="m9 5 7 7-7 7"/>',back:'<path d="m15 5-7 7 7 7"/>',
  shuffle:'<path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 4-3 5-6m3-4c1-1 2-2 4-2h3m-4-4 4 4-4 4"/>',
  repeat:'<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3"/>',
@@ -30,6 +35,6 @@ const paths = {
  lyrics:'<path d="M4 4h16M4 9h13M4 14h16M4 19h10"/>',
  logo:'<path d="M10 5v10a4 4 0 1 1-3-3m3-5 8-2v10a4 4 0 1 1-3-3"/>'
 };
-export function icon(name, size=20) { return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.music)+'</svg>'; }
-export function button(name,label,attr='',classes='icon-button') {return '<button class="'+classes+'" aria-label="'+label+'" title="'+label+'" '+attr+'>'+icon(name)+'</button>';}
+export function icon(name, size=20) { return '<svg data-icon="'+name+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[name]||paths.music)+'</svg>'; }
+export function button(name,label,attr='',classes='icon-button') {return '<button class="'+classes+'" aria-label="'+label+'" title="'+label+'" '+(name==='heart'?'aria-pressed="'+classes.includes('active')+'" ':'')+attr+'>'+icon(name)+'</button>';}
 export function escape(value) {return String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');}
