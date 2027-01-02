@@ -1,12 +1,13 @@
 // Optional browser acceptance: real UI/Canvas, fixture IPC, no audio device or library access.
 // PLAYWRIGHT_MODULE may point to an existing playwright-core installation.
 import assert from 'node:assert/strict';
+import {runRound5Checks} from './round5_browser_checks.mjs';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname,sep} from 'node:path';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright-core');
-const root=resolve(fileURLToPath(new URL('../frontend/',import.meta.url))),output=resolve(process.env.BETA2_BROWSER_OUTPUT||'/tmp/lumen-r4/browser');
+const root=resolve(fileURLToPath(new URL('../frontend/',import.meta.url))),output=resolve(process.env.BETA2_BROWSER_OUTPUT||'/tmp/lumen-r5/browser');
 await mkdir(output,{recursive:true});
 let preferences={output:{exclusive:false,direct:false,buffer_frames:null,crossfade_seconds:0},hotkeys:{toggle:'',next:'',previous:''},online_lyrics:false,startup:'nothing',appearance:{theme:'dark',adaptive_cover:false,compact_player:true,right_panel:false,hidden_tabs:[],ui_font:'nunito',lyrics_font:'nunito',ui_font_scale:100,lyrics_font_scale:100,show_online_services:false,show_lastfm:false,spectrum_mode:null}};
 const server=createServer(async(req,res)=>{
@@ -29,12 +30,12 @@ try{
  await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
  const page=await context.newPage(),errors=[],checks=[],metrics=[];page.setDefaultTimeout(12000);
  debugPage=page;page.on('pageerror',e=>errors.push(e.message));
- await page.addInitScript(()=>{
+ await context.addInitScript(()=>{
   const events=new Map();window.__calls=[];
   const track={id:1,path:'/fixtures/reference.wav',title:'Reference signal',artist:'Test Signals',album_artist:'Test Signals',album:'Visualizer check',year:2020,format:'WAV',bit_depth:16,sample_rate:48000,duration:120,track_number:1,disc:1};
   const tracks=Array.from({length:41},(_,i)=>({...track,id:i+1,title:'Reference signal '+(i+1),track_number:i+1,artwork:'tidal.jpg'}));
   for(let i=0;i<12;i++)for(let j=0;j<2;j++)tracks.push({...track,id:100+i*2+j,artist:'Артист '+(i+1),album_artist:'Артист '+(i+1),album:'Альбом '+j,artwork:j?['soft.jpg','mineral.jpg','blue.jpg'][i%3]:null});
-  const state={tracks,queue:[tracks[0]],folders:[],playlists:[],devices:[],status:{playing:true,index:0,position:1,sample_rate:48000,source_rate:48000,backend:'Fixture output',output_format:'Float32',output_bit_depth:32,vu_peak:[.7,.08]},settings:{volume:.65,replay_gain:'off',replay_preamp_db:0,peak_protection:false},data_directory:'./data',portable:true};
+  const state={tracks,queue:[tracks[0]],folders:[],playlists:[],devices:[],status:{playing:true,index:0,position:1,sample_rate:48000,source_rate:48000,backend:'Fixture output',output_format:'Float32',output_bit_depth:32,vu_peak:[.7,.08]},settings:{volume:.65,replay_gain:'off',replay_preamp_db:0,peak_protection:false,enabled:false,bands:10,frequencies:[],q:[],filter_types:[],gains:Array(10).fill(0),preamp_db:0},data_directory:'./data',portable:true};
   window.__fixtureState=state;
   window.__emit=(name,payload)=>(events.get(name)||[]).forEach(cb=>cb({payload}));
   const profile=async data=>(await fetch('/__fixture/preferences',data?{method:'POST',body:JSON.stringify(data)}:{})).json();
@@ -43,7 +44,7 @@ try{
    if(command==='bootstrap'){const p=await profile();window.__mode=p.appearance.spectrum_mode;return {...state,preferences:p};}
    if(command==='set_spectrum_mode'||command==='set_preferences'){const p=await profile(command==='set_spectrum_mode'?{mode:args.mode}:args.preferences);window.__mode=p.appearance.spectrum_mode;if(command==='set_preferences'){state.status.exclusive=p.output.exclusive;state.status.direct_active=p.output.direct;}window.__emit('preferences-changed',p);return;}
    if(command==='set_font_preferences'){const p=await profile();Object.assign(p.appearance,args.fonts);await profile(p);window.__emit('preferences-changed',p);return;}
-   if(command==='signal_path'){const p=await profile();return {bit_perfect:!!state.status.exclusive&&p.output.direct,direct_eligible:!!state.status.exclusive&&p.output.direct,verdict:'Fixture path',verification:'Fixture only',stages:[],reasons:[]};}
+   if(command==='signal_path'){const p=await profile();return {bit_perfect:!!state.status.exclusive&&p.output.direct,direct_eligible:!!state.status.exclusive&&p.output.direct,verdict:'Shared · звук проходит через микшер ОС',verification:'Fixture only',stages:[{name:'Источник',detail:'WAV · 48000 Hz · 16 bit',changed:false}],reasons:['Вывод Shared: микшер ОС']};}
    if(command==='enable_bit_perfect'){const p=await profile();p.output={...p.output,exclusive:true,direct:true};await profile(p);state.status.exclusive=true;state.status.direct_active=true;state.status.output_format='Int 16/16 bit';state.status.output_bit_depth=16;state.settings.volume=1;window.__emit('preferences-changed',p);return;}
    if(command==='get_lyrics')return {source:'Fixture LRC',synchronized:true,plain:'',lines:Array.from({length:50},(_,i)=>({at_ms:i*1000,text:'Reference line '+i+' · Строка '+i,words:i===1?[{at_ms:1000,text:'Reference '},{at_ms:1600,text:'line'}]:[]}))};
    if(command==='connections_status')return {scrobble:{pending:0},remote:{settings:{enabled:false,lan:false,port:9864},address:'127.0.0.1'}};
@@ -54,8 +55,15 @@ try{
    if(command==='favorite')return;
    if(command==='seek'){state.status.position=args.position;window.__emit('playback',{...state.status});return;}
    if(command==='transport'){if(args.action==='toggle')state.status.playing=!state.status.playing;else state.status.index=(state.status.index+(args.action==='next'?1:-1)+state.queue.length)%state.queue.length;window.__emit('playback',{...state.status});return;}
-   if(command==='theater_mode')return;
-   if(command==='asio_diagnostics')return {drivers:[],recommendation:'Fixture diagnostics'};
+   if(['theater_mode','mini_ready','restore_player','mini_player'].includes(command))return;
+   if(command==='play_tracks'){state.queue=args.ids.map(id=>state.tracks.find(t=>t.id===id)).filter(Boolean);state.status.index=args.index;state.status.playing=true;window.__emit('queue-changed',state.queue);window.__emit('playback',{...state.status});return;}
+   if(command==='choose_cover')return null;
+   if(command==='eq_response')return Array(256).fill(0);
+   if(command==='duplicate_report')return {groups:[],errors:[],hashed:0};
+   if(command==='organize_history'||command==='convert_jobs')return [];
+   if(command==='loudness_status')return {items:[],done:0,total:0,running:false,writing:false};
+   if(command==='eq_profiles')return [];
+   if(command==='asio_diagnostics')return {drivers:[],recommendation:'FlexASIO.toml найден. Для прямого тракта выберите WASAPI Exclusive в Lumen.'};
    if(command==='device_sync_preview')return null;
    throw Error('Unexpected fixture IPC: '+command);
   }}};
@@ -65,6 +73,13 @@ try{
  });
  const url='http://127.0.0.1:'+server.address().port+'/index.html';
  await page.goto(url);await page.locator('.album-card').first().waitFor();
+ assert.equal(await page.locator('html').getAttribute('lang'),'en');
+ assert.equal(await page.locator('.sidebar [data-view=library] span').textContent(),'Library');
+ await page.locator('#settings-open').click();await page.locator('[data-settings-tab=appearance]').click();
+ await page.locator('#ui-language').selectOption('ru');await page.waitForFunction(()=>document.documentElement.lang==='ru');
+ await page.locator('[data-view=library]').click();await page.locator('.album-card').first().waitFor();
+ checks.push('First launch defaults to English; switching to Russian applies immediately without restarting');
+ if(!process.env.ROUND5_ONLY){
  assert.equal(await page.title(),'Lumen Audio');assert.equal(await page.locator('#signal-open,.sidebar [data-view=preferences],.workspace-tabs').count(),0);
  assert.equal(await page.locator('.topbar>#mini-open').count(),1);assert.equal(await page.locator('.topbar>#settings-open').count(),1);
  assert.deepEqual(await page.locator('#settings-open svg').evaluate(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,stroke:getComputedStyle(el).strokeWidth})),{width:24,height:24,stroke:'2px'});
@@ -150,7 +165,7 @@ try{
  assert.ok(await page.locator('#album-back').isVisible());
  await page.screenshot({path:resolve(output,'album-41-bottom.png')});
  await page.locator('#dock-now').click();await page.locator('#now-back').click();await page.locator('#album-back').waitFor();
- checks.push('Grouped search finds the complete album/year and 41 tracks; album back stays fixed at the bottom; Now back restores the album');
+ checks.push('Grouped search finds the complete album/year and 41 tracks; album back stays fixed at the bottom; Now album pill opens the current track album');
  await page.locator('#dock-now').click();await page.locator('#now-artist-open').click();assert.equal(await page.locator('.album-card').count(),1);
  await page.locator('#dock-now').click();await page.locator('#now-album-open').click();await page.locator('#album-back').waitFor();
  checks.push('Now Playing album and artist open the matching library views');
@@ -327,9 +342,11 @@ try{
  }
  await page.evaluate(()=>{for(const key of ['view','query','filterArtist','filterAlbum'])delete window.__fixtureState[key];});
  checks.push('Round 4: obsolete browser/smart active state refreshes safely to an unfiltered library');
+ }
+ await runRound5Checks({page,context,checks,metrics,errors,url,output});
  await page.locator('#dock-now').click();await page.evaluate(()=>{window.__fixtureState.queue=[];window.__emit('queue-changed',[]);window.__emit('playback',{...window.__fixtureState.status,playing:false});});
  await page.locator('#now-back').waitFor();assert.ok(await page.locator('#now-back').isVisible());
- checks.push('Empty Now Playing also retains Back navigation');
+ checks.push('Empty Now Playing keeps a safe track-list fallback');
  assert.deepEqual(errors,[]);
  const report={browser:browser.version(),environment:'macOS host; headless Chrome with Windows UA; fixture IPC and silent synthetic visual data; no native playback',viewport:[1920,1080],device_scale_factor:1,minimum_viewport:[860,640],checks,metrics,errors};
  await writeFile(resolve(output,'report.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));

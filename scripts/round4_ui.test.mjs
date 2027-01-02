@@ -8,11 +8,11 @@ const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 test('Now Playing and dock keep one favorite and one queue entry with separate lyric controls',()=>{
  const app=read('frontend/js/app.js');
  assert.doesNotMatch(app,/dock-favorite|now-queue|syncDockFavorite/);
- assert.match(app,/button\('queue','Открыть очередь','id="queue-open"'\)/);
+ assert.match(app,/button\('queue',tr\('Открыть очередь'\),'id="queue-open"'\)/);
  assert.match(app,/\$\('#queue-open'\)\.onclick=toggleQueue/);
  assert.match(app,/id="now-favorite" aria-pressed/);
  assert.match(app,/\$\('#now-favorite'\)\.onclick=\(\)=>toggleFavorite\(t.id\)/);
- assert.match(app,/button\('lyrics','Показать текст','id="show-lyrics"'\)/);
+ assert.match(app,/button\('lyrics',tr\('Показать текст'\),'id="show-lyrics"'\)/);
  assert.match(app,/id="lyrics-offset-toggle" aria-controls="lyrics-offset-panel"/);
  assert.match(read('frontend/styles/beta2.css'),/fill:#ef4444;stroke:#ef4444/);
 });

@@ -1,4 +1,5 @@
-export const spectrumModes = Object.freeze({
+import {localizedLabels} from './i18n.js';
+export const spectrumModes = localizedLabels({
  bars:'Зеркальные столбики',
  fft:'FFT-столбики · пик-холд',
  wave:'Плавная волна',

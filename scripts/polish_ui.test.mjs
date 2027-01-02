@@ -21,5 +21,5 @@ test('Mini transparency survives window builder, native backdrop and CSS composi
 test('Search remains keyboard accessible and library scrolling excludes header chrome',()=>{
  const app=read('frontend/js/app.js'),css=read('frontend/styles/chrome.css');
  assert.ok(!app.includes('⌘'));assert.match(app,/e\.metaKey\|\|e\.ctrlKey/);assert.match(app,/key\.toLowerCase\(\)==='k'/);
- assert.match(app,/scroll\.append\(grid\);content\.append\(scroll\)/);assert.match(css,/\.workspace\.library-view\{[^}]*overflow:hidden/);assert.match(css,/\.library-scroll\{[^}]*overflow:auto/);assert.match(css,/\.topbar \.brand\{[^}]*width:var\(--sidebar-width\)[^}]*justify-content:center/);
+ assert.match(app,/scroll\.append\(grid\);[\s\S]*return scroll;\}\);content\.append\(scroll\)/);assert.match(css,/\.workspace\.library-view\{[^}]*overflow:hidden/);assert.match(css,/\.library-scroll\{[^}]*overflow:auto/);assert.match(css,/\.topbar \.brand\{[^}]*width:var\(--sidebar-width\)[^}]*justify-content:center/);
 });

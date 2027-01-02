@@ -89,13 +89,23 @@ pub fn font_data(id: String, state: State<AppState>) -> CommandResult<tauri::ipc
     ))
 }
 #[tauri::command]
-pub async fn font_import(app: tauri::AppHandle) -> CommandResult<Option<UserFont>> {
+pub async fn font_import(
+    ui_locale: Option<String>,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<UserFont>> {
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = app
             .dialog()
             .file()
-            .set_title("Добавить свой шрифт")
-            .add_filter("Шрифты", &["ttf", "otf", "woff2"])
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Add custom font",
+                "Добавить свой шрифт",
+            ))
+            .add_filter(
+                crate::ui_text(ui_locale.as_deref(), "Fonts", "Шрифты"),
+                &["ttf", "otf", "woff2"],
+            )
             .blocking_pick_file()
         else {
             return Ok(None);

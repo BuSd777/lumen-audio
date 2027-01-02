@@ -90,6 +90,14 @@ fn bootstrap(state: State<AppState>) -> CommandResult<Bootstrap> {
         portable: state.portable,
     })
 }
+// Native picker captions follow the frontend preference; omitted/unknown locale defaults to English.
+fn ui_text(locale: Option<&str>, english: &'static str, russian: &'static str) -> &'static str {
+    if locale == Some("ru") {
+        russian
+    } else {
+        english
+    }
+}
 #[tauri::command]
 fn get_status(state: State<AppState>) -> PlaybackStatus {
     state.engine.status()
@@ -105,12 +113,19 @@ fn cover(name: String, state: State<AppState>) -> CommandResult<tauri::ipc::Resp
     ))
 }
 #[tauri::command]
-async fn add_folder(app: tauri::AppHandle) -> CommandResult<Option<ScanReport>> {
+async fn add_folder(
+    ui_locale: Option<String>,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<ScanReport>> {
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = app
             .dialog()
             .file()
-            .set_title("Выберите папку с музыкой")
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Choose a music folder",
+                "Выберите папку с музыкой",
+            ))
             .blocking_pick_folder()
         else {
             return Ok(None);
@@ -316,12 +331,19 @@ fn save_playlist(name: String, ids: Vec<i64>, app: tauri::AppHandle) -> CommandR
     Ok(id)
 }
 #[tauri::command]
-async fn import_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
+async fn import_file(
+    ui_locale: Option<String>,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<String>> {
     tauri::async_runtime::spawn_blocking(move || {
         let Some(file) = app
             .dialog()
             .file()
-            .set_title("Импорт пресета или плейлиста")
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Import preset or playlist",
+                "Импорт пресета или плейлиста",
+            ))
             .add_filter(
                 "EQ / Playlist / CUE",
                 &["sde", "ini", "txt", "json", "m3u", "m3u8", "pls", "cue"],

@@ -97,3 +97,17 @@ html.is-fullscreen,html.is-fullscreen body,html.is-fullscreen #app,html.is-fulls
 .fullscreen-progress{display:flex;align-items:center;gap:12px;font-size:calc(11px * var(--ui-font-scale,1));font-variant-numeric:tabular-nums;color:var(--muted)}
 .fullscreen-progress .progress{flex:1;min-width:0}
 .fullscreen-controls .transport{gap:22px}.fullscreen-controls .play-button{width:44px;height:44px}
+
+/* Manual lists follow native wheel input immediately; lyric follow has its own controller. */
+.workspace,.library-scroll,.queue-list,.sidebar-scroll,.font-options,.settings-content,.source-list{scroll-behavior:auto}
+.library-scroll{overflow-anchor:none}
+.album-card,.artist-card{content-visibility:auto;contain:layout style paint;contain-intrinsic-size:auto var(--card-height,calc(var(--cover-size,220px) + 88px))}
+.artist-card{contain-intrinsic-size:auto var(--card-height,calc(var(--cover-size,220px) + 72px))}
+.track-row{content-visibility:auto;contain:layout style paint;contain-intrinsic-size:auto 72px}
+.album-card,.artist-card,.track-row,.album-grid .cover-button,.artist-grid .cover-button{backdrop-filter:none;-webkit-backdrop-filter:none}
+.album-grid .cover-button,.artist-grid .cover-button{box-shadow:0 2px 8px rgba(2,13,20,.14);transition:background .16s}
+.album-grid .cover-button:hover,.artist-grid .cover-button:hover{transform:none;box-shadow:0 2px 8px rgba(2,13,20,.14)}
+.album-grid .cover-button img,.artist-grid .cover-button img{transition:none}
+.album-grid .cover-button:hover img,.artist-grid .cover-button:hover img{transform:none}
+.album-grid .cover-button:focus-visible,.artist-grid .cover-button:focus-visible{outline-offset:-3px}
+.language-settings select{min-width:150px}

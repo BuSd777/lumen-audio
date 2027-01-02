@@ -352,12 +352,22 @@ pub async fn get_lyrics(
     .map_err(error)?
 }
 #[tauri::command]
-pub async fn choose_cover(app: tauri::AppHandle) -> CommandResult<Option<PathBuf>> {
+pub async fn choose_cover(
+    ui_locale: Option<String>,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<PathBuf>> {
     tauri::async_runtime::spawn_blocking(move || {
         app.dialog()
             .file()
-            .set_title("Обложка альбома")
-            .add_filter("Image", &["png", "jpg", "jpeg", "webp"])
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Album artwork",
+                "Обложка альбома",
+            ))
+            .add_filter(
+                crate::ui_text(ui_locale.as_deref(), "Image", "Изображение"),
+                &["png", "jpg", "jpeg", "webp"],
+            )
             .blocking_pick_file()
             .map(|p| p.into_path().map_err(error))
             .transpose()
@@ -420,6 +430,7 @@ pub struct OrganizePlan {
 }
 #[tauri::command]
 pub async fn organize_preview(
+    ui_locale: Option<String>,
     ids: Vec<i64>,
     template: String,
     app: tauri::AppHandle,
@@ -428,7 +439,11 @@ pub async fn organize_preview(
         let Some(root) = app
             .dialog()
             .file()
-            .set_title("Папка назначения для организации файлов")
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Destination for organized files",
+                "Папка назначения для организации файлов",
+            ))
             .blocking_pick_folder()
         else {
             return Ok(None);
@@ -490,6 +505,7 @@ pub async fn organize_apply(plan: OrganizePlan, app: tauri::AppHandle) -> Comman
 }
 #[tauri::command]
 pub async fn export_playlist(
+    ui_locale: Option<String>,
     ids: Vec<i64>,
     format: String,
     app: tauri::AppHandle,
@@ -501,9 +517,16 @@ pub async fn export_playlist(
         let Some(file) = app
             .dialog()
             .file()
-            .set_title("Экспорт плейлиста")
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Export playlist",
+                "Экспорт плейлиста",
+            ))
             .set_file_name(format!("Lumen playlist.{format}"))
-            .add_filter("Playlist", &[&format])
+            .add_filter(
+                crate::ui_text(ui_locale.as_deref(), "Playlist", "Плейлист"),
+                &[&format],
+            )
             .blocking_save_file()
         else {
             return Ok(None);

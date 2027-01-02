@@ -64,12 +64,15 @@ pub async fn radio_add(name: String, address: String, app: tauri::AppHandle) -> 
     .map_err(error)?
 }
 #[tauri::command]
-pub async fn radio_import(app: tauri::AppHandle) -> CommandResult<()> {
+pub async fn radio_import(ui_locale: Option<String>, app: tauri::AppHandle) -> CommandResult<()> {
     tauri::async_runtime::spawn_blocking(move || {
         let Some(file) = app
             .dialog()
             .file()
-            .add_filter("Radio playlists", &["m3u", "m3u8", "pls"])
+            .add_filter(
+                crate::ui_text(ui_locale.as_deref(), "Radio playlists", "Плейлисты радио"),
+                &["m3u", "m3u8", "pls"],
+            )
             .blocking_pick_file()
         else {
             return Ok(());
@@ -363,6 +366,7 @@ pub struct SyncRequest {
 }
 #[tauri::command]
 pub async fn device_sync_preview(
+    ui_locale: Option<String>,
     request: SyncRequest,
     app: tauri::AppHandle,
 ) -> CommandResult<Option<sync::SyncPlan>> {
@@ -372,7 +376,11 @@ pub async fn device_sync_preview(
         let Some(folder) = app
             .dialog()
             .file()
-            .set_title("Смонтированный Android / сменный диск · dry-run")
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Mounted Android / removable drive · dry run",
+                "Смонтированный Android / сменный диск · dry-run",
+            ))
             .blocking_pick_folder()
         else {
             return Ok(None);

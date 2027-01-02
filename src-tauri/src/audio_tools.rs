@@ -100,11 +100,18 @@ pub fn delete_eq_profile(name: String, state: State<AppState>) -> CommandResult<
     std::fs::write(path, serde_json::to_vec_pretty(&profiles).map_err(error)?).map_err(error)
 }
 #[tauri::command]
-pub async fn choose_ffmpeg(app: tauri::AppHandle) -> CommandResult<Option<PathBuf>> {
+pub async fn choose_ffmpeg(
+    ui_locale: Option<String>,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<PathBuf>> {
     tauri::async_runtime::spawn_blocking(move || {
         app.dialog()
             .file()
-            .set_title("Выберите локальный ffmpeg · необязательный внешний кодек")
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Choose local ffmpeg · optional external codec",
+                "Выберите локальный ffmpeg · необязательный внешний кодек",
+            ))
             .blocking_pick_file()
             .map(|p| p.into_path().map_err(error))
             .transpose()
@@ -119,6 +126,7 @@ pub struct Preview {
 }
 #[tauri::command]
 pub async fn convert_preview(
+    ui_locale: Option<String>,
     ids: Vec<i64>,
     options: convert::Options,
     destination: Option<PathBuf>,
@@ -143,7 +151,11 @@ pub async fn convert_preview(
                 let Some(p) = app
                     .dialog()
                     .file()
-                    .set_title("Папка для конвертированных файлов")
+                    .set_title(crate::ui_text(
+                        ui_locale.as_deref(),
+                        "Destination for converted files",
+                        "Папка для конвертированных файлов",
+                    ))
                     .blocking_pick_folder()
                 else {
                     return Ok(None);
@@ -312,7 +324,10 @@ pub async fn loudness_undo(app: tauri::AppHandle) -> CommandResult<loudness::Wri
     .map_err(error)?
 }
 #[tauri::command]
-pub async fn export_autoeq(app: tauri::AppHandle) -> CommandResult<Option<PathBuf>> {
+pub async fn export_autoeq(
+    ui_locale: Option<String>,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<PathBuf>> {
     tauri::async_runtime::spawn_blocking(move || {
         let text = player_library::import::export_autoeq(
             &app.state::<AppState>().settings.lock().unwrap(),
@@ -321,7 +336,11 @@ pub async fn export_autoeq(app: tauri::AppHandle) -> CommandResult<Option<PathBu
         let Some(path) = app
             .dialog()
             .file()
-            .set_title("Экспорт AutoEQ")
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Export AutoEQ",
+                "Экспорт AutoEQ",
+            ))
             .set_file_name("Lumen-AutoEQ.txt")
             .add_filter("AutoEQ", &["txt"])
             .blocking_save_file()
@@ -344,15 +363,25 @@ pub async fn export_autoeq(app: tauri::AppHandle) -> CommandResult<Option<PathBu
 }
 
 #[tauri::command]
-pub async fn export_eq_profile(app: tauri::AppHandle) -> CommandResult<Option<PathBuf>> {
+pub async fn export_eq_profile(
+    ui_locale: Option<String>,
+    app: tauri::AppHandle,
+) -> CommandResult<Option<PathBuf>> {
     tauri::async_runtime::spawn_blocking(move || {
         let settings = app.state::<AppState>().settings.lock().unwrap().clone();
         let Some(path) = app
             .dialog()
             .file()
-            .set_title("Экспорт своего EQ / DSP профиля")
+            .set_title(crate::ui_text(
+                ui_locale.as_deref(),
+                "Export custom EQ / DSP profile",
+                "Экспорт своего EQ / DSP профиля",
+            ))
             .set_file_name("Lumen-DSP.json")
-            .add_filter("Профиль EQ / DSP", &["json"])
+            .add_filter(
+                crate::ui_text(ui_locale.as_deref(), "EQ / DSP profile", "Профиль EQ / DSP"),
+                &["json"],
+            )
             .blocking_save_file()
         else {
             return Ok(None);

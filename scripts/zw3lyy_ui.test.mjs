@@ -1,3 +1,5 @@
+import {setLocale} from '../frontend/js/i18n.js';
+setLocale('ru',false);
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fontScale,groupedSearch,bitPerfectAction,activeWord} from '../frontend/js/beta2_model.js';
@@ -71,8 +73,8 @@ test('quiet chrome keeps distinct navigation, a single settings entry and red fi
  const app=read('frontend/js/app.js'),parity=read('frontend/js/parity.js'),audio=read('frontend/js/audio.js'),tabs=read('frontend/js/tabs.js'),css=read('frontend/styles/beta2.css');
  for(const file of ['frontend/index.html','frontend/js/preferences.js'])assert.doesNotMatch(read(file),/Audiophile|Аудиофильский/i);
  assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).app.windows[0].title,'Lumen Audio');
- assert.doesNotMatch(app,/signal-open/);assert.doesNotMatch(parity,/\['preferences','Настройки'/);assert.match(app,/nav\('playing','Сейчас играет'/);assert.match(audio,/icon\('eq'\)\+'<span>Аудио и DSP/);
- assert.doesNotMatch(parity,/\['browser','Обозреватель','browser'\]/);assert.match(parity,/\['duplicates','Дубликаты','copies'\]/);
+ assert.doesNotMatch(app,/signal-open/);assert.doesNotMatch(parity,/\['preferences','Настройки'/);assert.match(app,/nav\('playing',tr\('Сейчас играет'\)/);assert.match(audio,/icon\('eq'\).*tr\('Аудио и DSP'\)/);
+ assert.doesNotMatch(parity,/\['browser','Обозреватель','browser'\]/);assert.match(parity,/\['duplicates',tr\('Дубликаты'\),'copies'\]/);
  assert.doesNotMatch(tabs,/workspace-tab|role="tablist"/);assert.match(tabs,/workspace-history/);assert.match(tabs,/go\(delta\)/);
  assert.match(css,/now-view\{[^}]*overflow:hidden/);assert.match(app,/class="screen-reader-only" id="spectrum-caption"/);
  assert.match(css,/\[data-icon=heart\]\{fill:#ef4444;stroke:#ef4444/);assert.doesNotMatch(app,/dock-favorite/);assert.match(css,/track-row\{min-height:72px/);

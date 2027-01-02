@@ -1,3 +1,4 @@
+import {t as tr} from './i18n.js';
 import {icon} from './icons.js';
 const views=new Set(['library','tracks','artists','favorites','playlist','duplicates','online','files','preferences','audio','now']);
 export const normalizeView=view=>views.has(view)?view:'library';
@@ -14,11 +15,15 @@ export function restore(saved,state){
 export class WorkspaceTabs {
  constructor({state,app,render}){
   this.state=state;this.app=app;this.render=render;this.items=[];this.index=-1;this.ready=false;this.travelling=false;
-  this.el=document.createElement('nav');this.el.className='workspace-history';this.el.ariaLabel='История навигации';
-  this.el.innerHTML='<button type="button" class="icon-button" data-history="-1" aria-label="Назад" title="Назад · Alt ←">'+icon('back')+'</button><button type="button" class="icon-button" data-history="1" aria-label="Вперёд" title="Вперёд · Alt →">'+icon('arrow')+'</button>';
+  this.el=document.createElement('nav');this.el.className='workspace-history';this.el.ariaLabel=tr('История навигации');
+  this.el.innerHTML=('<button type="button" class="icon-button" data-history="-1" aria-label="'+tr('Назад')+'" title="'+tr('Назад · Alt ←')+'">')+icon('back')+('</button><button type="button" class="icon-button" data-history="1" aria-label="'+tr('Вперёд')+'" title="'+tr('Вперёд · Alt →')+'">')+icon('arrow')+'</button>';
   app.querySelector('.search-box').before(this.el);
   this.el.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>this.go(Number(b.dataset.history)));
-  this.draw();
+  this.localize();this.draw();
+ }
+ localize(){
+  this.el.ariaLabel=tr('История навигации');
+  for(const [step,label,title]of [[-1,tr('Назад'),tr('Назад · Alt ←')],[1,tr('Вперёд'),tr('Вперёд · Alt →')]]){const button=this.el.querySelector('[data-history="'+step+'"]');button.ariaLabel=label;button.title=title;}
  }
  initialize(){this.ready=true;this.sync();}
  capture(){if(this.ready&&this.index>=0)this.items[this.index]=snapshot(this.state);}
