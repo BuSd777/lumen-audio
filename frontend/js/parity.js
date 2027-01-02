@@ -15,7 +15,7 @@ export class Parity {
   constructor(context){
     Object.assign(this,context);this.selected=new Set();this.browser={genre:'',artist:'',album:''};this.lyricsOpen=false;this.lyrics=null;this.lyricsVersion=0;this.theater=false;
     const nav=this.app.querySelector('.sidebar nav');
-    for(const [view,label,name] of [['browser','Обозреватель','browser'],['smart','Умные плейлисты','queue'],['duplicates','Дубликаты','copies'],['online','Радио и подкасты','radio'],['files','Файлы и устройства','device']]){
+    for(const [view,label,name] of [['duplicates','Дубликаты','copies'],['files','Файлы и устройства','device']]){
       const b=document.createElement('button');b.className='nav-item';b.dataset.view=view;b.title=label;b.innerHTML=icon(name)+'<span>'+label+'</span>';b.onclick=()=>this.navTo(view);nav.append(b);
     }
     this.online=new OnlineSources(this);this.files=new FileTools(this);this.audio=new AudioTools(this);this.lyricsViews=new LyricsViews(this);

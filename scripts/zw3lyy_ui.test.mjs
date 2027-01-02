@@ -72,10 +72,10 @@ test('quiet chrome keeps distinct navigation, a single settings entry and red fi
  for(const file of ['frontend/index.html','frontend/js/preferences.js'])assert.doesNotMatch(read(file),/Audiophile|Аудиофильский/i);
  assert.equal(JSON.parse(read('src-tauri/tauri.conf.json')).app.windows[0].title,'Lumen Audio');
  assert.doesNotMatch(app,/signal-open/);assert.doesNotMatch(parity,/\['preferences','Настройки'/);assert.match(app,/nav\('playing','Сейчас играет'/);assert.match(audio,/icon\('eq'\)\+'<span>Аудио и DSP/);
- assert.match(parity,/\['browser','Обозреватель','browser'\]/);assert.match(parity,/\['duplicates','Дубликаты','copies'\]/);
+ assert.doesNotMatch(parity,/\['browser','Обозреватель','browser'\]/);assert.match(parity,/\['duplicates','Дубликаты','copies'\]/);
  assert.doesNotMatch(tabs,/workspace-tab|role="tablist"/);assert.match(tabs,/workspace-history/);assert.match(tabs,/go\(delta\)/);
  assert.match(css,/now-view\{[^}]*overflow:hidden/);assert.match(app,/class="screen-reader-only" id="spectrum-caption"/);
- assert.match(css,/\[data-icon=heart\]\{fill:#ef4444;stroke:#ef4444/);assert.match(app,/dock-favorite/);assert.match(css,/track-row\{min-height:72px/);
+ assert.match(css,/\[data-icon=heart\]\{fill:#ef4444;stroke:#ef4444/);assert.doesNotMatch(app,/dock-favorite/);assert.match(css,/track-row\{min-height:72px/);
 });
 test('artist cards group local albums and select available artwork without modifying the library',()=>{
  const tracks=[{id:1,artist:'Артист',album_artist:'Артист',album:'Первый'},{id:2,artist:'Артист',album_artist:'Артист',album:'Первый',artwork:'local.jpg'},{id:3,artist:'Артист',album_artist:'Артист',album:'Второй'},{id:4,artist:'Другой',album_artist:'Другой',album:'Альбом'}];

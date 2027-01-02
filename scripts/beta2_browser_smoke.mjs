@@ -6,7 +6,7 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve,extname,sep} from 'node:path';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright-core');
-const root=resolve(fileURLToPath(new URL('../frontend/',import.meta.url))),output=resolve(process.env.BETA2_BROWSER_OUTPUT||'/tmp/lumen-ui-zw3/browser');
+const root=resolve(fileURLToPath(new URL('../frontend/',import.meta.url))),output=resolve(process.env.BETA2_BROWSER_OUTPUT||'/tmp/lumen-r4/browser');
 await mkdir(output,{recursive:true});
 let preferences={output:{exclusive:false,direct:false,buffer_frames:null,crossfade_seconds:0},hotkeys:{toggle:'',next:'',previous:''},online_lyrics:false,startup:'nothing',appearance:{theme:'dark',adaptive_cover:false,compact_player:true,right_panel:false,hidden_tabs:[],ui_font:'nunito',lyrics_font:'nunito',ui_font_scale:100,lyrics_font_scale:100,show_online_services:false,show_lastfm:false,spectrum_mode:null}};
 const server=createServer(async(req,res)=>{
@@ -70,7 +70,7 @@ try{
  assert.deepEqual(await page.locator('#settings-open svg').evaluate(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height,stroke:getComputedStyle(el).strokeWidth})),{width:24,height:24,stroke:'2px'});
  await page.locator('#settings-open').screenshot({path:resolve(output,'settings-gear-1x.png')});
  const navIcon=async view=>page.locator('.sidebar [data-view='+view+'] svg').getAttribute('data-icon');
- assert.notEqual(await navIcon('library'),await navIcon('browser'));assert.notEqual(await navIcon('audio'),await navIcon('now'));assert.notEqual(await navIcon('duplicates'),'search');
+ assert.notEqual(await navIcon('library'),await navIcon('duplicates'));assert.notEqual(await navIcon('audio'),await navIcon('now'));assert.notEqual(await navIcon('duplicates'),'search');
  await page.locator('[data-view=artists]').click();await page.locator('.artist-card').first().waitFor();await page.waitForFunction(()=>[...document.querySelectorAll('.artist-cover img')].every(img=>img.src.startsWith('blob:')&&img.complete&&img.naturalWidth>0));
  const artists=await page.locator('.artist-grid').evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,cards:[...el.querySelectorAll('.artist-card')].map(card=>{const cover=card.querySelector('.artist-cover').getBoundingClientRect();return {width:cover.width,height:cover.height,text:card.textContent,img:!!card.querySelector('img')};})}));
  assert.ok(artists.columns>=5&&artists.columns<=7);assert.equal(artists.cards.length,13);assert.ok(artists.cards.every(card=>Math.abs(card.width-card.height)<1&&card.img));assert.ok(artists.cards.some(card=>card.text.includes('2 альбома · 2 трека')));
@@ -170,7 +170,7 @@ try{
  await page.locator('#lyrics').evaluate(el=>el.scrollTop=0);assert.equal(await page.locator('#lyrics').evaluate(el=>el.scrollTop),0);
  await page.emulateMedia({reducedMotion:'reduce'});
  assert.equal(await page.locator('.lyrics-flow').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
- checks.push('Lyrics follow explicit timestamps with transform transitions, preserve manual scrolling and respect reduced motion');
+ checks.push('Lyrics follow explicit timestamps with smooth scroll, preserve manual scrolling and respect reduced motion');
  await page.locator('#settings-open').click();await page.locator('[data-settings-tab=connections]').click();
  await page.locator('[data-lastfm-section]').waitFor({state:'attached'});assert.equal(await page.locator('[data-lastfm-section]').isVisible(),false);
  assert.equal(await page.locator('.sidebar').evaluate(el=>getComputedStyle(el).overflow),'hidden');
@@ -219,12 +219,12 @@ try{
  await page.locator('[data-lyrics-reset]').click();await page.locator('#lyrics-offset-toggle').click();
  checks.push('Clock first in actions, white only while expanded; ±0.10s controls hidden by default, reset/reload/per-track persistence and real Enhanced LRC word boundaries');
  await page.locator('#now-favorite').click();
- for(const selector of ['#now-favorite','#dock-favorite']){assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true');assert.equal(await page.locator(selector+' svg').evaluate(el=>getComputedStyle(el).fill),'rgb(239, 68, 68)');}
+ for(const selector of ['#now-favorite']){assert.equal(await page.locator(selector).getAttribute('aria-pressed'),'true');assert.equal(await page.locator(selector+' svg').evaluate(el=>getComputedStyle(el).fill),'rgb(239, 68, 68)');}
  await page.locator('#now-album-open').click();assert.equal(await page.locator('[data-album-favorite="1"] svg').evaluate(el=>getComputedStyle(el).fill),'rgb(239, 68, 68)');
  const albumRow=await page.locator('.album-track').first().boundingBox();assert.ok(albumRow.height>=54);assert.equal(await page.locator('.album-track-actions .icon-button').first().evaluate(el=>el.clientWidth),36);
  const back=await page.locator('.album-sticky-bar').boundingBox(),album=await page.locator('.album-detail').boundingBox();assert.ok(back.width<album.width*.65);
  await page.locator('[data-view=tracks]').click();assert.ok((await page.locator('.track-row').first().boundingBox()).height>=72);assert.equal(await page.locator('[data-favorite="1"] svg').evaluate(el=>getComputedStyle(el).fill),'rgb(239, 68, 68)');
- await page.screenshot({path:resolve(output,'tracks-1080p-1x.png')});checks.push('Favorites filled red in dock/Now/album/list; 72px list rows, 54px album rows and 36px vector action targets');
+ await page.screenshot({path:resolve(output,'tracks-1080p-1x.png')});checks.push('Favorites filled red in Now/album/list; dock heart removed; 72px list rows, 54px album rows and 36px vector action targets');
  await page.locator('#dock-now').click();if(!(await page.locator('#lyrics').isVisible()))await page.locator('#show-lyrics').click();await page.locator('#lyrics [data-line="1"]').waitFor({state:'attached'});
  const nowScale=async scale=>{await page.evaluate(value=>window.__TAURI__.core.invoke('set_font_preferences',{fonts:{ui_font:'google',lyrics_font:'google',ui_font_scale:value,lyrics_font_scale:value}}),scale);await page.waitForFunction(value=>getComputedStyle(document.documentElement).getPropertyValue('--ui-font-scale')===String(value/100),scale);await page.evaluate(()=>document.fonts.ready);};
  await nowScale(150);await noOuterScroll();assert.ok(await page.locator('#lyrics').evaluate(el=>el.clientHeight>=100));await nowScale(100);
@@ -235,7 +235,7 @@ try{
  await nowScale(150);await noOuterScroll();await nowScale(100);
  const cover=await page.locator('.now-cover-wrap').boundingBox(),controls=await page.locator('.fullscreen-controls').boundingBox();assert.ok(Math.abs(controls.y-cover.y-cover.height-28)<1);
  await noOuterScroll();await page.locator('#fullscreen-play').click();assert.equal(await page.locator('#fullscreen-play').getAttribute('aria-label'),'Воспроизвести');await page.locator('#fullscreen-play').click();assert.equal(await page.locator('#fullscreen-play').getAttribute('aria-label'),'Пауза');
- await page.locator('#now-queue').click();assert.equal(await page.locator('#queue-panel').isVisible(),true);await noOuterScroll();await page.locator('#queue-close').click();
+ assert.equal(await page.locator('#now-queue').count(),0);await noOuterScroll();
  await page.locator('#fullscreen-progress').fill('30');await page.locator('#fullscreen-progress').dispatchEvent('change');assert.equal(await page.locator('#fullscreen-elapsed').textContent(),'0:30');
  await page.screenshot({path:resolve(output,'fullscreen-1080p-1x.png')});
  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.documentElement.classList.contains('is-fullscreen'));assert.equal(await page.locator('.dock').isVisible(),true);
@@ -243,6 +243,90 @@ try{
  await page.keyboard.press('F11');await page.waitForFunction(()=>document.documentElement.classList.contains('is-fullscreen'));await page.keyboard.press('F11');await page.waitForFunction(()=>!document.documentElement.classList.contains('is-fullscreen'));
  assert.ok(await page.evaluate(()=>window.__calls.filter(call=>call.command==='theater_mode').length>=6));
  checks.push('Now/fullscreen: zero external vertical overflow, scrollbar-free internal lyrics, opaque square corners, no Back/dock in fullscreen, cover-integrated transport/seek and button/Esc/F11 exits');
+ // Round 4: test actual sidebar/action geometry and cancellable lyric motion at both requested sizes.
+ const sidebarViews=['library','tracks','artists','favorites','duplicates','files','audio','now'];
+ const sidebarCheck=async()=>{
+  assert.deepEqual(await page.locator('.sidebar [data-view]').evaluateAll(nodes=>nodes.map(n=>n.dataset.view)),sidebarViews);
+  assert.equal(await page.locator('.sidebar #playlists,.sidebar #new-playlist,.sidebar #import,.sidebar #add-sidebar,.sidebar #source-count').count(),0);
+  assert.doesNotMatch(await page.locator('.sidebar').textContent(),/Обозреватель|Умные плейлисты|ПЛЕЙЛИСТЫ|Сохранить очередь|Импорт MusicBee/);
+  const geometry=await page.locator('.sidebar-scroll').evaluate(el=>{
+   const box=el.getBoundingClientRect();return {height:el.clientHeight,scrollHeight:el.scrollHeight,scrollWidth:el.scrollWidth,width:el.clientWidth,gutter:getComputedStyle(el).scrollbarGutter,buttons:[...el.querySelectorAll('[data-view]')].map(n=>{const r=n.getBoundingClientRect();return {view:n.dataset.view,inside:r.top>=box.top-1&&r.bottom<=box.bottom+1&&r.left>=box.left-1&&r.right<=box.right+1};})};
+  });
+  assert.ok(geometry.scrollHeight<=geometry.height+1,JSON.stringify(geometry));assert.ok(geometry.scrollWidth<=geometry.width+1,JSON.stringify(geometry));
+  assert.equal(geometry.gutter,'auto');assert.ok(geometry.buttons.every(b=>b.inside),JSON.stringify(geometry));return geometry;
+ };
+ const checkActionRows=async()=>{
+  assert.equal(await page.locator('#dock-favorite,#now-queue').count(),0);
+  assert.deepEqual(await page.locator('.now-options>button').evaluateAll(nodes=>nodes.map(n=>n.id)),['lyrics-offset-toggle','spectrum-mode','now-favorite','show-lyrics','theater-open']);
+  assert.equal(await page.locator('#show-lyrics').getAttribute('aria-label'),'Показать текст');
+  assert.equal(await page.locator('#queue-open').getAttribute('aria-label'),'Открыть очередь');
+  assert.equal(await page.locator('.dock [data-icon=heart]').count(),0);
+  assert.equal(await page.locator('#now-favorite [data-icon=heart]').count(),1);
+  for(const selector of ['.now-options','.dock-right']){
+   const geometry=await page.locator(selector).evaluate(el=>{const box=el.getBoundingClientRect();return {width:el.clientWidth,scrollWidth:el.scrollWidth,items:[...el.children].map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,center:(r.top+r.bottom)/2,inside:r.left>=box.left-1&&r.right<=box.right+1&&r.top>=box.top-1&&r.bottom<=box.bottom+1};})};});
+   assert.ok(geometry.scrollWidth<=geometry.width+1,selector+JSON.stringify(geometry));assert.ok(geometry.items.every(r=>r.inside),selector+JSON.stringify(geometry));
+   assert.ok(Math.max(...geometry.items.map(r=>r.center))-Math.min(...geometry.items.map(r=>r.center))<1,selector+JSON.stringify(geometry));
+   for(let i=1;i<geometry.items.length;i++)assert.ok(geometry.items[i].left>=geometry.items[i-1].right-1,selector+JSON.stringify(geometry));
+  }
+ };
+ for(const viewport of [{width:1920,height:1080},{width:1280,height:720}]){
+  await page.setViewportSize(viewport);await page.emulateMedia({reducedMotion:'no-preference'});
+  const sidebar=await sidebarCheck();await checkActionRows();await noOuterScroll();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight||document.body.scrollHeight>innerHeight),false);
+  await page.locator('#queue-open').click();assert.equal(await page.locator('#queue-panel').isVisible(),true);await page.locator('#queue-close').click();
+  const samples=await page.evaluate(async()=>{
+   const lyrics=document.querySelector('#lyrics'),lines=[...lyrics.querySelectorAll('[data-line]')];
+   const geometry=()=>lines.map(n=>[n.offsetTop,n.offsetHeight,getComputedStyle(n).fontSize,getComputedStyle(n).fontWeight]);
+   const before=geometry(),observed=[];
+   const seek=position=>{window.__fixtureState.status.position=position;window.__emit('playback',{...window.__fixtureState.status});};
+   lyrics.scrollTop=0;seek(15.2);const immediate=lyrics.scrollTop;
+   await new Promise(resolve=>{const start=performance.now();const frame=now=>{observed.push({ms:now-start,top:lyrics.scrollTop});if(now-start<490)requestAnimationFrame(frame);else resolve();};requestAnimationFrame(frame);});
+   const after=geometry(),line=lyrics.querySelector('.is-current'),box=lyrics.getBoundingClientRect(),target=line.getBoundingClientRect();
+   return {immediate,observed,before,after,active:line.dataset.line,centerError:Math.abs((target.top+target.bottom)/2-(box.top+box.bottom)/2),transition:getComputedStyle(line).transitionDuration,easing:getComputedStyle(line).transitionTimingFunction,wordTransition:getComputedStyle(lyrics.querySelector('.lyric-word')).transitionDuration};
+  });
+  assert.equal(samples.immediate,0);assert.equal(samples.active,'15');assert.deepEqual(samples.after,samples.before);
+  assert.ok(samples.observed.some(s=>s.ms<380&&s.top>0&&s.top<samples.observed.at(-1).top-2),JSON.stringify(samples.observed));
+  for(let i=1;i<samples.observed.length;i++)assert.ok(samples.observed[i].top>=samples.observed[i-1].top,JSON.stringify(samples.observed));
+  assert.ok(samples.centerError<2,JSON.stringify(samples));assert.equal(samples.transition,'0.3s, 0.3s, 0.3s');assert.match(samples.easing,/cubic-bezier\(0.22, 1, 0.36, 1\)/);assert.equal(samples.wordTransition,'0.24s');
+  const rapid=await page.evaluate(async()=>{
+   const el=document.querySelector('#lyrics'),wait=ms=>new Promise(r=>setTimeout(r,ms)),changes=[];
+   const seek=position=>{const before=el.scrollTop;window.__fixtureState.status.position=position;window.__emit('playback',{...window.__fixtureState.status});changes.push({before,after:el.scrollTop});};
+   seek(35.2);await wait(80);seek(25.2);await wait(55);seek(8.2);await wait(510);
+   const line=el.querySelector('.is-current'),box=el.getBoundingClientRect(),r=line.getBoundingClientRect();return {changes,active:line.dataset.line,centerError:Math.abs((r.top+r.bottom)/2-(box.top+box.bottom)/2)};
+  });
+  assert.ok(rapid.changes.every(c=>c.before===c.after),JSON.stringify(rapid));assert.equal(rapid.active,'8');assert.ok(rapid.centerError<2,JSON.stringify(rapid));
+  // A live reduction interrupts the animation and also turns line/word transforms off.
+  await page.evaluate(()=>{window.__fixtureState.status.position=30.2;window.__emit('playback',{...window.__fixtureState.status});});
+  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(50);
+  const reduced=await page.evaluate(async()=>{
+   const el=document.querySelector('#lyrics');window.__fixtureState.status.position=18.2;window.__emit('playback',{...window.__fixtureState.status});
+   const immediate=el.scrollTop;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+   const line=el.querySelector('.is-current'),r=line.getBoundingClientRect(),box=el.getBoundingClientRect();return {immediate,after:el.scrollTop,centerError:Math.abs((r.top+r.bottom)/2-(box.top+box.bottom)/2),transition:getComputedStyle(line).transitionDuration,transform:getComputedStyle(line).transform,word:getComputedStyle(el.querySelector('.lyric-word')).transitionDuration};
+  });
+  assert.equal(reduced.immediate,reduced.after);assert.ok(reduced.centerError<2,JSON.stringify(reduced));assert.equal(reduced.transition,'0s');assert.equal(reduced.word,'0s');assert.equal(reduced.transform,'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});await page.waitForTimeout(340);await noOuterScroll();
+  await page.screenshot({path:resolve(output,'round4-now-'+viewport.width+'x'+viewport.height+'.png')});
+  await page.keyboard.press('F11');await page.waitForFunction(()=>document.documentElement.classList.contains('is-fullscreen'));await noOuterScroll();
+  assert.equal(await page.locator('#now-queue').count(),0);assert.equal(await page.locator('#now-favorite').isVisible(),true);assert.equal(await page.locator('#show-lyrics').isVisible(),true);
+  await page.evaluate(()=>{window.__fixtureState.status.position=20.2;window.__emit('playback',{...window.__fixtureState.status});});await page.waitForTimeout(500);await noOuterScroll();
+  await page.screenshot({path:resolve(output,'round4-fullscreen-'+viewport.width+'x'+viewport.height+'.png')});
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.documentElement.classList.contains('is-fullscreen'));
+  metrics.push({round4_viewport:viewport,sidebar,lyric_samples:samples.observed,rapid,reduced});
+ }
+ await page.setViewportSize({width:1280,height:600});assert.equal(await page.locator('.sidebar-scroll').evaluate(el=>getComputedStyle(el).scrollbarWidth),'none');assert.equal(await page.locator('.sidebar-scroll').evaluate(el=>getComputedStyle(el,'::-webkit-scrollbar').display),'none');
+ await page.setViewportSize({width:1920,height:1080});
+ checks.push('Round 4: exactly eight sidebar routes; no playlist/import block or sidebar overflow at 1920x1080 and 1280x720; low-window scrollbar fallback');
+ checks.push('Round 4: dock has no heart and keeps working queue after EQ; Now Playing keeps red heart, lyrics and clock with no queue; both action rows align without overlap');
+ checks.push('Round 4: real frame samples show smooth 440ms follow with stable row metrics; rapid backward/forward seeks do not jump; Enhanced LRC transitions and live reduced motion work at both sizes');
+ checks.push('Round 4: windowed and fullscreen have zero external overflow at both requested sizes; Esc/F11 and square fullscreen corners remain intact');
+ // Simulate stale active routes arriving from a saved bootstrap/state refresh.
+ for(const view of ['browser','smart']){
+  await page.evaluate(view=>{Object.assign(window.__fixtureState,{view,query:'obsolete missing',filterArtist:'gone',filterAlbum:{album:'gone',artist:'gone'}});window.__emit('library-changed');},view);
+  await page.waitForFunction(()=>document.querySelector('.sidebar [data-view=library]')?.classList.contains('active')&&document.querySelectorAll('.album-card').length>0);
+  assert.equal(await page.locator('#search').inputValue(),'');assert.equal(await page.locator('.view-head h1').textContent(),'Библиотека');
+ }
+ await page.evaluate(()=>{for(const key of ['view','query','filterArtist','filterAlbum'])delete window.__fixtureState[key];});
+ checks.push('Round 4: obsolete browser/smart active state refreshes safely to an unfiltered library');
  await page.locator('#dock-now').click();await page.evaluate(()=>{window.__fixtureState.queue=[];window.__emit('queue-changed',[]);window.__emit('playback',{...window.__fixtureState.status,playing:false});});
  await page.locator('#now-back').waitFor();assert.ok(await page.locator('#now-back').isVisible());
  checks.push('Empty Now Playing also retains Back navigation');

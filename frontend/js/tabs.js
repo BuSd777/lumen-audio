@@ -1,10 +1,13 @@
 import {icon} from './icons.js';
-const views=new Set(['library','tracks','artists','favorites','playlist','browser','smart','duplicates','online','files','preferences','audio','now']);
+const views=new Set(['library','tracks','artists','favorites','playlist','duplicates','online','files','preferences','audio','now']);
+export const normalizeView=view=>views.has(view)?view:'library';
 export function snapshot(state){
+ if(!views.has(state.view))return snapshot({view:'library'});
  return {view:views.has(state.view)?state.view:'library',tab:state.tab==='tracks'?'tracks':'albums',query:String(state.query||'').slice(0,1000),filterAlbum:state.filterAlbum?{album:String(state.filterAlbum.album),artist:String(state.filterAlbum.artist)}:null,filterArtist:state.filterArtist?String(state.filterArtist):null,playlistId:state.playlist?.id||null};
 }
 export function restore(saved,state){
- const view=views.has(saved?.view)?saved.view:'library';
+ if(!views.has(saved?.view))saved={view:'library'};
+ const view=normalizeView(saved.view);
  const playlist=state.playlists.find(p=>p.id===saved?.playlistId)||null;
  return {view:view==='playlist'&&!playlist?'library':view,tab:saved?.tab==='tracks'?'tracks':'albums',query:typeof saved?.query==='string'?saved.query.slice(0,1000):'',filterAlbum:saved?.filterAlbum&&typeof saved.filterAlbum.album==='string'&&typeof saved.filterAlbum.artist==='string'?saved.filterAlbum:null,filterArtist:typeof saved?.filterArtist==='string'?saved.filterArtist:null,playlist};
 }

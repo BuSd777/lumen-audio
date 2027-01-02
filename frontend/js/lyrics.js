@@ -1,3 +1,4 @@
+import {LyricsScroll} from './lyrics_scroll.js';
 import {activeWord} from './beta2_model.js';
 import {invoke} from './bridge.js';
 import {escape as esc} from './icons.js';
@@ -48,7 +49,7 @@ export class LyricsViews {
   });
  }
  async load(track,container,force=false){
-  const token=Symbol();this.tokens.set(container,token);this.views.delete(container);
+  const token=Symbol();this.tokens.set(container,token);this.views.get(container)?.scroll.destroy();this.views.delete(container);
   if(track.id<0){container.innerHTML='<p class="lyrics-message">Текст доступен для локальной музыки.</p>';return;}
   container.innerHTML='<p class="lyrics-message" role="status">Читаем текст…</p>';
   if(force)this.requests.delete(track.id);
@@ -62,31 +63,31 @@ export class LyricsViews {
     const preferences={...this.context.state.preferences,online_lyrics:true};
     await invoke('set_preferences',{preferences});this.context.state.preferences=preferences;await this.load(track,container,true);
    }));
-   this.views.set(container,{...lyrics,trackId:track.id,offset:this.offset(track.id),active:-2});this.sync(this.context.state.status.position);
+   this.views.set(container,{...lyrics,trackId:track.id,offset:this.offset(track.id),active:-2,scroll:new LyricsScroll(container)});this.sync(this.context.state.status.position);
   }catch(e){if(container.isConnected&&this.tokens.get(container)===token){container.textContent='Не удалось прочитать текст: '+String(e);}}
  }
  sync(position){
   for(const [container,lyrics] of this.views){
-   if(!container.isConnected){this.views.delete(container);continue;}
-   if(!lyrics.synchronized||container.hidden||!container.clientHeight)continue;
+   if(!container.isConnected){lyrics.scroll.destroy();this.views.delete(container);continue;}
+   if(!lyrics.synchronized||container.hidden||!container.clientHeight){lyrics.scroll.cancel();continue;}
    const at=lyricsPosition(position,lyrics.offset),active=activeLine(lyrics.lines,at),height=container.clientHeight,width=container.clientWidth;
-   container.querySelectorAll('.lyric-word.is-active,.lyric-word.is-sung').forEach(n=>n.classList.remove('is-active','is-sung'));
-   const words=[...container.querySelectorAll('[data-line="'+active+'"] .lyric-word')],word=activeWord(lyrics.lines[active]?.words||[],at);words.forEach((n,i)=>{n.classList.toggle('is-active',i===word);n.classList.toggle('is-sung',i<word);});
+   const word=activeWord(lyrics.lines[active]?.words||[],at);
+   if(active!==lyrics.active||word!==lyrics.word){
+    container.querySelectorAll('.lyric-word.is-active,.lyric-word.is-sung').forEach(n=>n.classList.remove('is-active','is-sung'));
+    const words=container.querySelectorAll('[data-line="'+active+'"] .lyric-word');
+    words.forEach((n,i)=>{n.classList.toggle('is-active',i===word);n.classList.toggle('is-sung',i<word);});
+    lyrics.word=word;
+   }
    if(active===lyrics.active&&height===lyrics.height&&width===lyrics.width)continue;
    lyrics.active=active;lyrics.height=height;lyrics.width=width;
-   container.querySelectorAll('[data-line]').forEach(n=>{const current=Number(n.dataset.line)===active;n.classList.toggle('is-current',current);n.classList.toggle('is-near',Math.abs(Number(n.dataset.line)-active)<=2);if(current){n.setAttribute('aria-current','true');
-    const flow=container.querySelector('.lyrics-flow');
-    if(flow){
-     // Move the native scrollbar immediately, then animate the inverse offset.
-     // This keeps every line reachable by wheel, touch and keyboard while paused.
-     const oldScroll=container.scrollTop,shift=new DOMMatrixReadOnly(getComputedStyle(flow).transform).m42;
-     flow.style.transition='none';flow.style.transform='none';
-     container.scrollTop=Math.max(0,flow.offsetTop+n.offsetTop-container.clientHeight/2+n.offsetHeight/2);
-     flow.style.transform='translateY('+(shift+container.scrollTop-oldScroll)+'px)';
-     void flow.offsetHeight;
-     flow.style.transition='';flow.style.transform='translateY(0)';
-    }
-   }else n.removeAttribute('aria-current');});
+   container.querySelectorAll('[data-line]').forEach(n=>{
+    const current=Number(n.dataset.line)===active;
+    n.classList.toggle('is-current',current);n.classList.toggle('is-near',Math.abs(Number(n.dataset.line)-active)<=2);
+    if(current)n.setAttribute('aria-current','true');else n.removeAttribute('aria-current');
+   });
+   const line=container.querySelector('[data-line="'+active+'"]'),flow=container.querySelector('.lyrics-flow');
+   if(line&&flow)lyrics.scroll.to(flow.offsetTop+line.offsetTop-height/2+line.offsetHeight/2);
+   else lyrics.scroll.cancel();
   }
  }
 }

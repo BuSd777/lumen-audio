@@ -11,13 +11,12 @@ button,input,select,textarea{font-family:inherit}
 .lyrics-panel,.context-lyrics,.context-lyrics-section{border:0;box-shadow:none;background:transparent}
 .lyrics-panel,.context-lyrics{font-family:var(--font-lyrics);mask-image:linear-gradient(transparent,#000 12%,#000 86%,transparent);padding-block:20px;scroll-padding-block:24px;scrollbar-width:none}
 .lyrics-panel::-webkit-scrollbar,.context-lyrics::-webkit-scrollbar{display:none;width:0;height:0}
-.lyric-line,.context-lyrics .lyric-line{font:inherit;font-size:calc(17px * var(--lyrics-font-scale,1));font-weight:500;line-height:1.6;color:#999da3;border:0;border-radius:0;background:transparent;box-shadow:none;padding:9px 0;opacity:.7;transition:color .35s,opacity .35s}
+.lyric-line,.context-lyrics .lyric-line{font:inherit;font-size:calc(17px * var(--lyrics-font-scale,1));font-weight:700;line-height:1.6;color:#999da3;border:0;border-radius:0;background:transparent;box-shadow:none;padding:9px 0;opacity:.7;transform:scale(1);transform-origin:left center;transition:opacity .3s cubic-bezier(0.22, 1, 0.36, 1),color .3s cubic-bezier(0.22, 1, 0.36, 1),transform .3s cubic-bezier(0.22, 1, 0.36, 1)}
 .context-lyrics .lyric-line{font-size:calc(14px * var(--lyrics-font-scale,1))}
 .lyric-line.is-near{opacity:1;color:#b4b7bc}
-.lyric-line.is-current,.lyric-line.is-current:hover{color:#ffffff;background:transparent;box-shadow:none;font-size:calc(19px * var(--lyrics-font-scale,1));font-weight:700;opacity:1}
-.context-lyrics .lyric-line.is-current{font-size:calc(16px * var(--lyrics-font-scale,1))}
+.lyric-line.is-current,.lyric-line.is-current:hover{color:#ffffff;background:transparent;box-shadow:none;font-weight:700;opacity:1;transform:scale(1.03)}
 .lyric-line:hover{background:transparent;color:#d6d8db;opacity:1}
-.lyric-word{color:inherit;transition:color .18s}
+.lyric-word{color:inherit;transition:color .24s cubic-bezier(0.22, 1, 0.36, 1)}
 .lyric-line.is-current .lyric-word{color:#858992}
 .lyric-line.is-current .lyric-word.is-sung{color:#c5c8cd}
 .lyric-line.is-current .lyric-word.is-active{color:#ffffff;font-weight:700}
