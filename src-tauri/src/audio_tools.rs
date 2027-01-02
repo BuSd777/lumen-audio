@@ -57,6 +57,24 @@ fn selected(app: &tauri::AppHandle, ids: &[i64]) -> CommandResult<Vec<Track>> {
     Ok(tracks)
 }
 #[tauri::command]
+pub fn enable_bit_perfect(app: tauri::AppHandle) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    let previous = state.settings.lock().unwrap().clone();
+    let mut preferences = state.preferences.lock().unwrap().clone();
+    preferences.output.exclusive = true;
+    preferences.output.direct = true;
+    preferences.output.crossfade_seconds = 0.;
+    preferences.output.target_rate = None;
+    preferences.output.match_source_rate = true;
+    preferences.output.resample_only_down = false;
+    set_dsp(previous.without_processing(), app.clone())?;
+    if let Err(e) = crate::parity::set_preferences(preferences, app.clone()) {
+        let _ = set_dsp(previous, app);
+        return Err(e);
+    }
+    Ok(())
+}
+#[tauri::command]
 pub fn signal_path(app: tauri::AppHandle) -> player_audio::signal::SignalPath {
     let state = app.state::<AppState>();
     let status = state.engine.status();
@@ -318,6 +336,36 @@ pub async fn export_autoeq(app: tauri::AppHandle) -> CommandResult<Option<PathBu
             .open(&path)
             .map_err(error)?;
         file.write_all(text.as_bytes()).map_err(error)?;
+        file.sync_all().map_err(error)?;
+        Ok(Some(path))
+    })
+    .await
+    .map_err(error)?
+}
+
+#[tauri::command]
+pub async fn export_eq_profile(app: tauri::AppHandle) -> CommandResult<Option<PathBuf>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let settings = app.state::<AppState>().settings.lock().unwrap().clone();
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_title("Экспорт своего EQ / DSP профиля")
+            .set_file_name("Lumen-DSP.json")
+            .add_filter("Профиль EQ / DSP", &["json"])
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let path = path.into_path().map_err(error)?;
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(error)?;
+        file.write_all(&serde_json::to_vec_pretty(&settings).map_err(error)?)
+            .map_err(error)?;
         file.sync_all().map_err(error)?;
         Ok(Some(path))
     })

@@ -16,10 +16,10 @@ pub struct SignalPath {
     pub stages: Vec<SignalStage>,
     pub reasons: Vec<String>,
     pub direct_eligible: bool,
-    /// No output capture/driver transparency certificate is available. An
-    /// exclusive connection alone must never turn this into a positive claim.
+    /// Effective native integer bypass mode; this is not a hardware loopback certificate.
     pub bit_perfect: bool,
     pub verdict: String,
+    pub verification: String,
 }
 pub fn inspect(
     codec: &str,
@@ -69,6 +69,14 @@ pub fn inspect(
     }
     if !status.direct_active {
         reasons.push("Прямой PCM обход не активен".into());
+    }
+    if status.backend.starts_with("WASAPI") && !status.output_format.contains("Int") {
+        reasons.push("Устройство согласовало Float вместо нативного целочисленного PCM".into());
+    }
+    if status.backend.starts_with("WASAPI")
+        && bits.is_some_and(|b| u32::from(b) != status.output_bit_depth)
+    {
+        reasons.push("Разрядность устройства отличается от исходного PCM".into());
     }
     let direct_eligible = reasons.is_empty();
     let stages = vec![
@@ -123,23 +131,57 @@ pub fn inspect(
             changed: false,
         },
     ];
-    let verdict = if direct_eligible {
-        "Прямой PCM · Bit-Perfect не подтверждён цифровым loopback"
+    let bit_perfect = direct_eligible
+        && status.backend.starts_with("WASAPI")
+        && status.output_format.contains("Int");
+    let verdict = if bit_perfect {
+        "Bit-Perfect ACTIVE"
+    } else if direct_eligible {
+        "Direct PCM ACTIVE"
+    } else if status.exclusive && !dsp.transparent() {
+        "Exclusive активен · обработка звука включена"
+    } else if status.exclusive {
+        "Exclusive активен · проверьте условия прямого PCM ниже"
     } else {
-        "Обработанный тракт · Bit-Perfect недоступен"
+        "Shared · звук проходит через микшер ОС"
     }
     .into();
     SignalPath {
         stages,
         reasons,
         direct_eligible,
-        bit_perfect: false,
+        bit_perfect,
         verdict,
+        verification: "ACTIVE обозначает фактический режим: Exclusive, нативные частота и целочисленная разрядность, обход DSP, громкость 100%. Аппаратный цифровой loopback в этой сборке не выполнялся. Источники точнее 24 bit требуют другого PCM-конвейера.".into(),
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn wasapi_active_requires_native_integer_precision_and_transparent_actual_output() {
+        let engine = crate::engine::Engine::new();
+        let mut status = engine.status();
+        engine.shutdown();
+        status.source_rate = 44100;
+        status.sample_rate = 44100;
+        status.exclusive = true;
+        status.direct_active = true;
+        status.backend = "WASAPI · Exclusive · Int".into();
+        status.output_format = "Int 16/16 bit".into();
+        status.output_bit_depth = 16;
+        let clean = DspSettings::default().without_processing();
+        assert!(inspect("FLAC", Some(16), &status, &clean, 0.).bit_perfect);
+        status.output_bit_depth = 24;
+        assert!(!inspect("FLAC", Some(16), &status, &clean, 0.).bit_perfect);
+        status.output_bit_depth = 16;
+        status.output_format = "Float 32/32 bit".into();
+        assert!(!inspect("FLAC", Some(16), &status, &clean, 0.).bit_perfect);
+        status.output_format = "Int 16/16 bit".into();
+        let processed = inspect("FLAC", Some(16), &status, &DspSettings::default(), 0.);
+        assert!(!processed.bit_perfect && processed.verdict.contains("Exclusive активен"));
+        assert!(!processed.verdict.contains("недоступен"));
+    }
     #[test]
     fn every_processing_stage_blocks_direct_and_exclusive_is_not_a_certificate() {
         let engine = crate::engine::Engine::new();

@@ -1,20 +1,22 @@
 (async()=>{
  const invoke=window.__TAURI__.core.invoke,checks=[],errors=[],observations=[];let done=false,stage='starting';
- const wait=async(predicate,label,timeout=15000)=>{const start=performance.now();while(!await predicate()){if(performance.now()-start>timeout)throw Error('Timeout: '+label);await new Promise(r=>setTimeout(r,50));}};
+ const wait=async(predicate,label,timeout=15000)=>{stage=label;const start=performance.now();while(!await predicate()){if(performance.now()-start>timeout)throw Error('Timeout: '+label);await new Promise(r=>setTimeout(r,50));}};
  const tick=async()=>{await Promise.race([new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),new Promise(r=>setTimeout(r,250))]);};
+ // Keep every functional check, but limit native PNG encoding to fit the 43 s runner deadline.
+ const screenshots=new Set(['library-dark','parity-lyrics','equalizer-15','library-final','parity-settings']);
  const check=(value,label)=>{checks.push({label,ok:Boolean(value)});if(!value)throw Error(label);};
  const imageReady=async()=>{await wait(()=>Array.from(document.images).every(i=>i.complete&&i.naturalWidth>0),'artwork');await tick();};
- const capture=async name=>{stage=name;await imageReady();await new Promise(r=>setTimeout(r,350));await invoke('smoke_capture',{name});observations.push({stage:name,time:performance.now(),status:await invoke('get_status')});};
+ const capture=async name=>{stage=name;await imageReady();stage=name;if(screenshots.has(name)){await new Promise(r=>setTimeout(r,80));document.querySelector('#toast').hidden=true;await invoke('smoke_capture',{name});}observations.push({stage:name,time:performance.now(),status:await invoke('get_status')});};
  window.addEventListener('error',e=>errors.push(e.message));window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
  const save=async(error=null)=>{done=true;await invoke('smoke_report',{report:{checks,errors,observations,error,status:await invoke('get_status'),native:(await invoke('bootstrap')).native_effect,window_number:await invoke('smoke_window_number')}});};
- const watchdog=setTimeout(()=>{if(!done)save('Smoke harness exceeded 65 seconds at '+stage);},65000);
+ const watchdog=setTimeout(()=>{if(!done)save('Smoke harness exceeded 36 seconds at '+stage);},36000);
  try{
   await wait(()=>document.querySelector('#demo-load')||document.querySelector('.album-card'),'app ready');
   check(document.documentElement.dataset.theme==='dark','Default Dark Glass theme');
   const initial=await invoke('bootstrap');await invoke('set_dsp',{settings:{...initial.settings,bands:10,gains:Array(10).fill(0),frequencies:[],q:[],preamp_db:0,replay_gain:'off'}});
   if(document.querySelector('#demo-load'))document.querySelector('#demo-load').click();
   await wait(()=>document.querySelectorAll('.album-card').length===6,'demo collection');check(true,'Demo collection indexed through UI');
-  await wait(()=>document.querySelector('#toast').hidden,'index toast finished');
+  document.querySelector('#toast').hidden=true;
   await capture('library-dark');
   const boot=await invoke('bootstrap');check(boot.tracks.length===6,'SQLite has six test tracks');check(boot.native_effect==='NSGlassEffectView','Real native NSGlassEffectView active');
   const search=document.querySelector('#search');search.value='Afterlight';search.dispatchEvent(new Event('input',{bubbles:true}));await wait(()=>document.querySelectorAll('.track-row').length===1,'search');check(true,'Search filters real metadata');search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));await wait(()=>document.querySelectorAll('.album-card').length===6,'clear search');

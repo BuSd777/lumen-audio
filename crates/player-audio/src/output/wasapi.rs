@@ -26,11 +26,14 @@ pub(crate) struct ExclusiveStream {
     running: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     pub format: String,
+    pub valid_bits: u32,
 }
 impl ExclusiveStream {
     pub fn open(
         id: Option<String>,
         rate: u32,
+        bits: Option<u32>,
+        direct: bool,
         on_error: impl Fn(String) + Send + 'static,
     ) -> Result<Self> {
         let (tx, rx) = mpsc::channel::<Render>();
@@ -56,18 +59,22 @@ impl ExclusiveStream {
                     };
                     let mut client = device.get_iaudioclient()?;
                     let mut chosen = None;
-                    for (store, valid, kind) in [
-                        (32, 32, SampleType::Float),
-                        (32, 32, SampleType::Int),
-                        (32, 24, SampleType::Int),
-                        (24, 24, SampleType::Int),
-                        (16, 16, SampleType::Int),
-                    ] {
+                    for (store, valid, integer) in super::exclusive_formats(bits, direct) {
+                        let kind = if integer {
+                            SampleType::Int
+                        } else {
+                            SampleType::Float
+                        };
                         let format = WaveFormat::new(store, valid, &kind, rate as usize, 2, None);
                         if let Ok(format) = client.is_supported_exclusive_with_quirks(&format) {
                             let store = usize::from(format.get_bitspersample());
                             let valid = usize::from(format.get_validbitspersample());
                             let kind = format.get_subformat()?;
+                            if direct
+                                && (Some(valid as u32) != bits || !matches!(kind, SampleType::Int))
+                            {
+                                continue;
+                            }
                             chosen = Some((format, store, valid, kind));
                             break;
                         }
@@ -112,7 +119,7 @@ impl ExclusiveStream {
                         "WASAPI · Exclusive · {:?} {valid}/{store} bit · event · MMCSS Pro Audio",
                         kind
                     );
-                    let _ = ready_tx.send(Ok(description));
+                    let _ = ready_tx.send(Ok((description, valid as u32)));
                     let mut callback = rx
                         .recv_timeout(Duration::from_secs(10))
                         .context("No audio renderer attached")?;
@@ -126,18 +133,8 @@ impl ExclusiveStream {
                                 if matches!(kind, SampleType::Float) {
                                     dest.copy_from_slice(&value.to_le_bytes());
                                 } else {
-                                    let integer = cpal::Sample::to_sample::<i32>(*value);
-                                    if store == 16 {
-                                        dest.copy_from_slice(
-                                            &cpal::Sample::to_sample::<i16>(*value).to_le_bytes(),
-                                        );
-                                    } else if store == 24 {
-                                        dest.copy_from_slice(&integer.to_le_bytes()[1..]);
-                                    } else {
-                                        let integer =
-                                            if valid == 24 { integer & !255 } else { integer };
-                                        dest.copy_from_slice(&integer.to_le_bytes());
-                                    }
+                                    let encoded = super::integer_pcm(*value, store, valid);
+                                    dest.copy_from_slice(&encoded[..bytes]);
                                 }
                             }
                             render.write_to_device(frames, &buffer, None)?;
@@ -155,11 +152,12 @@ impl ExclusiveStream {
                 }
             })?;
         match ready_rx.recv_timeout(Duration::from_secs(10)) {
-            Ok(Ok(format)) => Ok(Self {
+            Ok(Ok((format, valid_bits))) => Ok(Self {
                 tx,
                 running,
                 thread: Some(thread),
                 format,
+                valid_bits,
             }),
             result => {
                 running.store(false, Ordering::Release);

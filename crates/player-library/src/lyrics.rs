@@ -13,6 +13,13 @@ use std::{fs, path::Path};
 pub struct Line {
     pub at_ms: i64,
     pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<Word>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Word {
+    pub at_ms: i64,
+    pub text: String,
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Lyrics {
@@ -32,6 +39,47 @@ fn mpeg_timing(path: &Path) -> Option<(u64, u64)> {
         _ => return None,
     };
     (p.sample_rate() > 0).then_some((samples, u64::from(p.sample_rate())))
+}
+fn word_stamp(tag: &str) -> Option<i64> {
+    let (m, s) = tag.split_once(':')?;
+    let (m, s) = (m.parse::<u32>().ok()?, s.parse::<f64>().ok()?);
+    (m <= 10000 && s.is_finite() && (0. ..60.).contains(&s))
+        .then_some(i64::from(m) * 60000 + (s * 1000.).round() as i64)
+}
+fn enhanced_words(mut rest: &str, mut at: i64) -> (String, Vec<Word>) {
+    let mut words = Vec::new();
+    let mut text = String::new();
+    let mut enhanced = false;
+    while let Some(open) = rest.find('<') {
+        let Some(close) = rest[open + 1..].find('>') else {
+            break;
+        };
+        let Some(stamp) = word_stamp(&rest[open + 1..open + 1 + close]) else {
+            break;
+        };
+        if open > 0 {
+            let part = &rest[..open];
+            text.push_str(part);
+            words.push(Word {
+                at_ms: at,
+                text: part.into(),
+            });
+        }
+        at = stamp;
+        rest = &rest[open + close + 2..];
+        enhanced = true;
+    }
+    text.push_str(rest);
+    if !rest.is_empty() {
+        words.push(Word {
+            at_ms: at,
+            text: rest.into(),
+        });
+    }
+    if !enhanced {
+        words.clear();
+    }
+    (text, words)
 }
 pub fn parse_lrc(text: &str) -> Lyrics {
     let mut lines = vec![];
@@ -62,15 +110,16 @@ pub fn parse_lrc(text: &str) -> Lyrics {
             }
         } else {
             for at_ms in stamps {
-                lines.push(Line {
-                    at_ms,
-                    text: rest.to_owned(),
-                });
+                let (text, words) = enhanced_words(rest, at_ms);
+                lines.push(Line { at_ms, text, words });
             }
         }
     }
     for l in &mut lines {
         l.at_ms = (l.at_ms + offset).max(0);
+        for word in &mut l.words {
+            word.at_ms = (word.at_ms + offset).max(0);
+        }
     }
     lines.sort_by_key(|l| l.at_ms);
     let synchronized = !lines.is_empty();
@@ -141,6 +190,7 @@ pub fn load(path: &Path, embedded: Option<&str>) -> Result<Lyrics> {
                         .map(|(at, text)| Line {
                             at_ms: ((u64::from(at) * samples * 1000 + rate / 2) / rate) as i64,
                             text,
+                            words: vec![],
                         })
                         .collect();
                     lines.sort_by_key(|l| l.at_ms);
@@ -214,6 +264,24 @@ pub fn active_line(lines: &[Line], position_ms: i64) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn enhanced_lrc_keeps_word_timing_offset_and_plain_text() {
+        let l = parse_lrc(
+            "[offset:-100]\n[00:01.00]<00:01.00>Мягкий <00:01.60>свет<00:02.00>\n[00:03.00]Обычная строка",
+        );
+        assert_eq!(l.lines[0].text, "Мягкий свет");
+        assert_eq!(
+            l.lines[0].words.iter().map(|w| w.at_ms).collect::<Vec<_>>(),
+            vec![900, 1500]
+        );
+        assert_eq!(l.lines[0].words[0].text, "Мягкий ");
+        assert!(l.lines[1].words.is_empty());
+        assert!(!l.plain.contains('<'));
+        assert_eq!(
+            parse_lrc("[00:01.00]<oops>literal").lines[0].text,
+            "<oops>literal"
+        );
+    }
     #[test]
     fn multiple_stamps_offset_and_seek() {
         let l =

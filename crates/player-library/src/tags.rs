@@ -302,7 +302,7 @@ pub struct SidecarMove {
     pub from: PathBuf,
     pub to: PathBuf,
 }
-fn move_no_replace(from: &Path, to: &Path) -> Result<()> {
+pub(crate) fn move_no_replace(from: &Path, to: &Path) -> Result<()> {
     fs::create_dir_all(to.parent().context("Invalid destination")?)?;
     // Link creation is atomic and cannot overwrite a destination, even if it
     // appears after preview. Refuse cross-volume moves rather than copy/delete.

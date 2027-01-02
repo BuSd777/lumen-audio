@@ -2156,7 +2156,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "lumen-audio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "block2",
@@ -2968,7 +2968,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "player-audio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "biquad",
@@ -2981,6 +2981,7 @@ dependencies = [
  "objc2-core-foundation",
  "opus-pure",
  "oxivorbis",
+ "reqwest",
  "rtrb",
  "rubato",
  "rustfft",
@@ -2988,6 +2989,7 @@ dependencies = [
  "symphonia",
  "symphonia-opus",
  "tempfile",
+ "tokio",
  "wasapi",
  "wavicle",
  "windows",
@@ -2995,13 +2997,15 @@ dependencies = [
 
 [[package]]
 name = "player-library"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "encoding_rs",
+ "getrandom 0.4.4",
  "hound",
  "image",
  "lofty",
+ "md-5",
  "notify",
  "player-audio",
  "quick-xml 0.38.4",
@@ -3009,6 +3013,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "walkdir",
  "windows-sys 0.61.2",

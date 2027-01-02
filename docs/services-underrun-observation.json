@@ -1,0 +1,966 @@
+{
+  "observations": [
+    {
+      "source_run": ".runtime/services-smoke-1798823877896963000",
+      "report": {
+        "checks": [
+          {
+            "label": "New independent library tab",
+            "ok": true
+          },
+          {
+            "label": "Tabs keep separate library views",
+            "ok": true
+          },
+          {
+            "label": "Switching tabs restores track view",
+            "ok": true
+          },
+          {
+            "label": "M3U stream stored as favorite",
+            "ok": true
+          },
+          {
+            "label": "Radio uses native engine and disables seek",
+            "ok": true
+          },
+          {
+            "label": "Leaving podcast checkpoints its audible position",
+            "ok": true
+          },
+          {
+            "label": "Podcast resumes cached file at its bookmark",
+            "ok": true
+          },
+          {
+            "label": "RSS refresh deduplicates episodes",
+            "ok": true
+          },
+          {
+            "label": "Device sync requires dry-run before Apply",
+            "ok": true
+          },
+          {
+            "label": "Full Undo journal reachable",
+            "ok": true
+          },
+          {
+            "label": "Duplicate report has no destructive actions",
+            "ok": true
+          },
+          {
+            "label": "Remote API defaults disabled and loopback",
+            "ok": true
+          },
+          {
+            "label": "Saved credentials are not sent to UI",
+            "ok": true
+          },
+          {
+            "label": "HTTP API rejects missing auth, controls playback and exposes no paths or secrets",
+            "ok": true
+          },
+          {
+            "label": "Tabs do not overlap workspace at minimum size",
+            "ok": true
+          },
+          {
+            "label": "New source panel fits minimum width",
+            "ok": true
+          },
+          {
+            "label": "Zero underruns across native radio podcast and local playback",
+            "ok": false
+          }
+        ],
+        "error": "Error: Zero underruns across native radio podcast and local playback\ncheck@tauri://localhost/:5:81\n@tauri://localhost/:57:8",
+        "errors": [],
+        "stage": "services-long-name",
+        "status": {
+          "backend": "CoreAudio · Shared",
+          "buffering": false,
+          "device": "Динамики MacBook Pro",
+          "direct_active": false,
+          "error": null,
+          "exclusive": false,
+          "external_decoder": false,
+          "index": 0,
+          "output_format": "2 ch · F32",
+          "output_notice": null,
+          "playing": false,
+          "position": 10.288,
+          "rendered_frames": 372736,
+          "sample_rate": 48000,
+          "source_rate": 48000,
+          "stream_opens": 1,
+          "underruns": 1,
+          "vu_peak": [
+            3.503e-42,
+            3.503e-42
+          ]
+        },
+        "toast": "Настройки пульта применены"
+      }
+    },
+    {
+      "source_run": ".runtime/services-smoke-1798825148536561000",
+      "report": {
+        "checks": [
+          {
+            "label": "New independent library tab",
+            "ok": true
+          },
+          {
+            "label": "Tabs keep separate library views",
+            "ok": true
+          },
+          {
+            "label": "Switching tabs restores track view",
+            "ok": true
+          },
+          {
+            "label": "M3U stream stored as favorite",
+            "ok": true
+          },
+          {
+            "label": "Radio uses native engine and disables seek",
+            "ok": true
+          },
+          {
+            "label": "Leaving podcast checkpoints its audible position",
+            "ok": true
+          },
+          {
+            "label": "Podcast resumes cached file at its bookmark",
+            "ok": true
+          },
+          {
+            "label": "RSS refresh deduplicates episodes",
+            "ok": true
+          },
+          {
+            "label": "Device sync requires dry-run before Apply",
+            "ok": true
+          },
+          {
+            "label": "Full Undo journal reachable",
+            "ok": true
+          },
+          {
+            "label": "Duplicate report has no destructive actions",
+            "ok": true
+          },
+          {
+            "label": "Remote API defaults disabled and loopback",
+            "ok": true
+          },
+          {
+            "label": "Saved credentials are not sent to UI",
+            "ok": true
+          },
+          {
+            "label": "HTTP API rejects missing auth, controls playback and exposes no paths or secrets",
+            "ok": true
+          },
+          {
+            "label": "Tabs do not overlap workspace at minimum size",
+            "ok": true
+          },
+          {
+            "label": "New source panel fits minimum width",
+            "ok": true
+          },
+          {
+            "label": "Long station title and actions fit the scrolled minimum viewport",
+            "ok": true
+          },
+          {
+            "label": "Zero underruns across native radio podcast and local playback",
+            "ok": false
+          }
+        ],
+        "error": "Error: Zero underruns across native radio podcast and local playback\ncheck@tauri://localhost/:5:81\n@tauri://localhost/:60:8",
+        "errors": [],
+        "stage": "services-long-name",
+        "status": {
+          "backend": "CoreAudio · Shared",
+          "buffering": false,
+          "device": "Динамики MacBook Pro",
+          "direct_active": false,
+          "error": null,
+          "exclusive": false,
+          "external_decoder": false,
+          "index": 0,
+          "output_format": "2 ch · F32",
+          "output_notice": null,
+          "playing": false,
+          "position": 10.117333333333333,
+          "rendered_frames": 362496,
+          "sample_rate": 48000,
+          "source_rate": 48000,
+          "stream_opens": 1,
+          "underruns": 1,
+          "vu_peak": [
+            3.503e-42,
+            3.503e-42
+          ]
+        },
+        "toast": "Настройки пульта применены"
+      }
+    },
+    {
+      "source_run": ".runtime/services-smoke-1798825767566857000",
+      "report": {
+        "checks": [
+          {
+            "label": "New independent library tab",
+            "ok": true
+          },
+          {
+            "label": "Tabs keep separate library views",
+            "ok": true
+          },
+          {
+            "label": "Switching tabs restores track view",
+            "ok": true
+          },
+          {
+            "label": "M3U stream stored as favorite",
+            "ok": true
+          },
+          {
+            "label": "Radio uses native engine and disables seek",
+            "ok": true
+          },
+          {
+            "label": "Leaving podcast checkpoints its audible position",
+            "ok": true
+          },
+          {
+            "label": "Podcast resumes cached file at its bookmark",
+            "ok": true
+          },
+          {
+            "label": "RSS refresh deduplicates episodes",
+            "ok": true
+          },
+          {
+            "label": "Device sync requires dry-run before Apply",
+            "ok": true
+          },
+          {
+            "label": "Full Undo journal reachable",
+            "ok": true
+          },
+          {
+            "label": "Duplicate report has no destructive actions",
+            "ok": true
+          },
+          {
+            "label": "Remote API defaults disabled and loopback",
+            "ok": true
+          },
+          {
+            "label": "Saved credentials are not sent to UI",
+            "ok": true
+          },
+          {
+            "label": "HTTP API rejects missing auth, controls playback and exposes no paths or secrets",
+            "ok": true
+          },
+          {
+            "label": "Tabs do not overlap workspace at minimum size",
+            "ok": true
+          },
+          {
+            "label": "New source panel fits minimum width",
+            "ok": true
+          },
+          {
+            "label": "Long station title and actions fit the scrolled minimum viewport",
+            "ok": true
+          },
+          {
+            "label": "Zero underruns across native radio podcast and local playback",
+            "ok": false
+          }
+        ],
+        "error": "Error: Zero underruns across native radio podcast and local playback\ncheck@tauri://localhost/:5:81\n@tauri://localhost/:66:8",
+        "errors": [],
+        "milestones": [
+          {
+            "stage": "synthetic-fixture-ready",
+            "status": {
+              "backend": "Shared · не запущен",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "",
+              "device_underruns": 0,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "не согласован",
+              "output_notice": null,
+              "playing": false,
+              "position": 0,
+              "rendered_frames": 0,
+              "sample_rate": 48000,
+              "source_rate": 0,
+              "stream_opens": 0,
+              "underruns": 0,
+              "vu_peak": [
+                0,
+                0
+              ]
+            }
+          },
+          {
+            "stage": "radio-playing",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 0.4053333333333333,
+              "rendered_frames": 19456,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.0019584328,
+                0.0019584328
+              ]
+            }
+          },
+          {
+            "stage": "services-radio:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 0.6613333333333333,
+              "rendered_frames": 31744,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.001944997,
+                0.001944997
+              ]
+            }
+          },
+          {
+            "stage": "services-radio:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 2.3253333333333335,
+              "rendered_frames": 111616,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.0019455331,
+                0.0019455331
+              ]
+            }
+          },
+          {
+            "stage": "podcast-playing",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 1.0026666666666666,
+              "rendered_frames": 166912,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.001956986,
+                0.001956986
+              ]
+            }
+          },
+          {
+            "stage": "local-track-loaded",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": true,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 6.044458333333333,
+              "rendered_frames": 169046,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.0019462124,
+                0.0019462124
+              ]
+            }
+          },
+          {
+            "stage": "podcast-resumed",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 6.085333333333334,
+              "rendered_frames": 171094,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.0019471279,
+                0.0019471279
+              ]
+            }
+          },
+          {
+            "stage": "services-podcasts:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 6.426666666666667,
+              "rendered_frames": 187478,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.0019594766,
+                0.0019594766
+              ]
+            }
+          },
+          {
+            "stage": "services-podcasts:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 7.984,
+              "rendered_frames": 262230,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.0019446601,
+                0.0019446601
+              ]
+            }
+          },
+          {
+            "stage": "services-sync:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 8.24,
+              "rendered_frames": 274518,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.001953473,
+                0.001953473
+              ]
+            }
+          },
+          {
+            "stage": "services-sync:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": true,
+              "position": 9.818666666666669,
+              "rendered_frames": 350294,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                0.0019577355,
+                0.0019577355
+              ]
+            }
+          },
+          {
+            "stage": "services-connections:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                8.990704e-05,
+                8.990704e-05
+              ]
+            }
+          },
+          {
+            "stage": "services-connections:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                3.5486787e-11,
+                3.5486787e-11
+              ]
+            }
+          },
+          {
+            "stage": "services-remote:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                3.0393268e-12,
+                3.0393268e-12
+              ]
+            }
+          },
+          {
+            "stage": "services-remote:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                1.1996372999999999e-18,
+                1.1996372999999999e-18
+              ]
+            }
+          },
+          {
+            "stage": "services-minimum:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                3.6902692e-20,
+                3.6902692e-20
+              ]
+            }
+          },
+          {
+            "stage": "services-minimum:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                1.3183332e-24,
+                1.3183332e-24
+              ]
+            }
+          },
+          {
+            "stage": "services-light:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                9.200197e-26,
+                9.200197e-26
+              ]
+            }
+          },
+          {
+            "stage": "services-light:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                9.618811e-31,
+                9.618811e-31
+              ]
+            }
+          },
+          {
+            "stage": "services-clear:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                8.238209e-32,
+                8.238209e-32
+              ]
+            }
+          },
+          {
+            "stage": "services-clear:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                1.5921314e-36,
+                1.5921314e-36
+              ]
+            }
+          },
+          {
+            "stage": "services-long-name:before",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                1.1678915000000001e-38,
+                1.1678915000000001e-38
+              ]
+            }
+          },
+          {
+            "stage": "services-long-name:after",
+            "status": {
+              "backend": "CoreAudio · Shared",
+              "buffer_underruns": 0,
+              "buffering": false,
+              "device": "Динамики MacBook Pro",
+              "device_underruns": 1,
+              "direct_active": false,
+              "error": null,
+              "exclusive": false,
+              "external_decoder": false,
+              "index": 0,
+              "output_format": "2 ch · F32",
+              "output_notice": null,
+              "playing": false,
+              "position": 10.138666666666667,
+              "rendered_frames": 365654,
+              "sample_rate": 48000,
+              "source_rate": 48000,
+              "stream_opens": 1,
+              "underruns": 1,
+              "vu_peak": [
+                3.503e-42,
+                3.503e-42
+              ]
+            }
+          }
+        ],
+        "stage": "services-long-name",
+        "status": {
+          "backend": "CoreAudio · Shared",
+          "buffer_underruns": 0,
+          "buffering": false,
+          "device": "Динамики MacBook Pro",
+          "device_underruns": 1,
+          "direct_active": false,
+          "error": null,
+          "exclusive": false,
+          "external_decoder": false,
+          "index": 0,
+          "output_format": "2 ch · F32",
+          "output_notice": null,
+          "playing": false,
+          "position": 10.138666666666667,
+          "rendered_frames": 365654,
+          "sample_rate": 48000,
+          "source_rate": 48000,
+          "stream_opens": 1,
+          "underruns": 1,
+          "vu_peak": [
+            3.503e-42,
+            3.503e-42
+          ]
+        },
+        "toast": "Настройки пульта применены"
+      }
+    }
+  ]
+}

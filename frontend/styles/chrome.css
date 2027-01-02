@@ -1,0 +1,55 @@
+/* Shared desktop grid: brand, sidebar, search, tabs and content. */
+.app-shell{--sidebar-left:16px;--sidebar-width:202px;--content-gap:32px;--content-inset:3px;--content-left:calc(var(--sidebar-left) + var(--sidebar-width) + var(--content-gap));--scroll-space:22px}
+.sidebar{left:var(--sidebar-left);width:var(--sidebar-width)}
+.topbar,.windows .topbar{padding-left:var(--sidebar-left);gap:12px}
+.topbar .brand{width:var(--sidebar-width);min-width:var(--sidebar-width);flex:none;justify-content:center;margin-right:calc(var(--content-gap) + var(--content-inset) - 12px)}
+.topbar .search-box{margin-left:0}
+.workspace{left:var(--content-left);padding-right:var(--scroll-space);scrollbar-gutter:stable}
+.workspace-tabs{left:calc(var(--content-left) + var(--content-inset))}
+/* macOS traffic lights keep their native hit area above the same grid. */
+.macos .topbar{padding-top:34px;height:94px}
+.macos .sidebar{top:104px}
+.macos .workspace-tabs{top:101px}
+.macos .workspace{top:151px}
+
+/* Library chrome stays fixed; the scrollbar starts with the first cover row. */
+.workspace.library-view{display:flex;flex-direction:column;overflow:hidden;padding-right:0;padding-bottom:0;scrollbar-gutter:auto}
+.library-view>.view-head{flex:none;margin-right:var(--scroll-space)}
+.library-view #library-content{display:flex;flex-direction:column;min-height:0;flex:1}
+.library-tools{flex:none;margin-right:var(--scroll-space)}
+.library-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--scroll-space) 24px 0;scrollbar-gutter:stable}
+.library-scroll .album-grid{padding-top:0}
+.workspace::-webkit-scrollbar,.library-scroll::-webkit-scrollbar{width:7px}
+.workspace::-webkit-scrollbar-track,.library-scroll::-webkit-scrollbar-track{background:transparent;margin-block:0 16px}
+.workspace::-webkit-scrollbar-thumb,.library-scroll::-webkit-scrollbar-thumb{border-radius:999px;background:var(--line);border:2px solid transparent;background-clip:padding-box}
+.workspace::-webkit-scrollbar-thumb:hover,.library-scroll::-webkit-scrollbar-thumb:hover{background-color:var(--subtle)}
+
+/* Sections stay visible in a quiet left column while the form changes. */
+.settings-layout{display:grid;grid-template-columns:176px minmax(0,1fr);gap:28px;align-items:start;max-width:1080px}
+.settings-layout>.settings-tabs{display:flex;flex-direction:column;position:sticky;top:0;gap:6px;margin:0;min-width:0}
+.settings-layout>.settings-tabs button{width:100%;justify-content:flex-start;text-align:left;line-height:1.5;border-radius:12px;padding:12px;min-height:46px;background:transparent}
+.settings-layout>.settings-tabs button:hover{background:var(--glass-hover)}
+.settings-layout>.settings-tabs button[aria-pressed=true]{background:var(--selected);color:var(--text)}
+.settings-content{min-width:0}
+.settings-content .settings-section .setting-row{gap:16px}
+.settings-content .settings-section select{width:210px}
+.settings-content .settings-page{max-width:none}
+@media(max-width:1080px){.app-shell{--sidebar-width:179px;--content-gap:25px;--scroll-space:18px}.settings-layout{grid-template-columns:148px minmax(0,1fr);gap:20px}.settings-layout>.settings-tabs button{font-size:12px;gap:7px}.settings-content .settings-section .setting-row{flex-wrap:wrap;padding:6px 0}.settings-content .settings-section select{max-width:100%}.context-visible .settings-layout{grid-template-columns:112px minmax(0,1fr);gap:14px}.context-visible .settings-tabs button{padding:9px;overflow-wrap:anywhere}.context-visible .settings-tabs svg{display:none}}
+@media(max-height:720px){.macos .topbar{height:90px}.macos .workspace-tabs{top:96px}.macos .workspace{top:140px}.macos .sidebar{top:100px}}
+.theater .workspace{left:7%;top:40px}
+
+/* A cover-led album that fits a full record beside its artwork. */
+#library-content{container-type:inline-size}
+.album-detail{scrollbar-gutter:stable}
+.album-back{margin-bottom:14px;min-height:28px}
+.album-layout{display:grid;gap:22px;align-items:start}
+.album-overview{margin:0;gap:24px;align-items:center;min-width:0}
+.album-overview .album-detail-cover{width:clamp(180px,28vw,290px);height:auto;aspect-ratio:1;border-radius:18px;box-shadow:0 15px 32px rgba(0,0,0,.24)}
+.album-metadata{min-width:0}.album-detail-artist{overflow-wrap:anywhere;line-height:1.4}
+.album-overview .pill{margin-top:16px;white-space:normal;text-align:left}
+.album-track,.track-row,.queue-item{cursor:pointer}
+.album-track{grid-template-columns:24px 16px minmax(0,1fr) 39px 90px;gap:8px;min-height:44px;padding:4px 8px}
+.album-track-actions{display:flex;align-items:center;gap:0}.album-track-actions .icon-button{width:30px;height:30px;flex:none}.album-track-actions svg{width:15px;height:15px}
+.album-track:focus-visible,.track-row:focus-visible,.queue-item:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@container(min-width:720px){.album-layout{grid-template-columns:minmax(220px,.66fr) minmax(0,1fr);gap:32px}.album-overview{display:flex;flex-direction:column;align-items:stretch;position:sticky;top:0}.album-overview .album-detail-cover{width:100%;max-width:350px}.album-track{min-height:36px;padding-block:3px}.album-track p{display:none}.album-track-list{padding-top:1px}.album-detail-artist{font-size:21px}}
+@container(max-width:440px){.album-overview{flex-direction:column;align-items:flex-start}.album-overview .album-detail-cover{width:min(100%,230px)}.album-track{grid-template-columns:20px minmax(0,1fr) 34px 60px;gap:6px}.album-track-playing,.album-track-actions [data-album-track-play]{display:none}.album-track-actions{width:60px}}

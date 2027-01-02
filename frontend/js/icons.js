@@ -1,4 +1,7 @@
 const paths = {
+ radio:'<rect x="3" y="8" width="18" height="13" rx="3"/><path d="m6 8 12-5M7 12h10M7 17h2"/><circle cx="16" cy="17" r="2"/>',
+ podcast:'<circle cx="12" cy="9" r="2"/><path d="M9 21v-6a3 3 0 0 1 6 0v6M5 15a9 9 0 1 1 14 0M7 12a5 5 0 1 1 10 0"/>',
+ device:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4M10 5h4"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="m9 3-1 3-3 1-2 5 2 5 3 1 1 3h6l1-3 3-1 2-5-2-5-3-1-1-3Z"/>',
  play:'<path d="m9 5 11 7-11 7Z" fill="currentColor" stroke="none"/>',pause:'<path d="M8 5v14M16 5v14" stroke-width="4"/>',
  next:'<path d="m5 5 10 7-10 7Z" fill="currentColor" stroke="none"/><path d="M19 5v14"/>',previous:'<path d="m19 5-10 7 10 7Z" fill="currentColor" stroke="none"/><path d="M5 5v14"/>',

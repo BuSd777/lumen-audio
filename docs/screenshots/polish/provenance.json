@@ -1,0 +1,157 @@
+{
+  "date": "2027-01-02",
+  "platform": "macOS arm64 / native WKWebView",
+  "windows_runtime_tested": false,
+  "captures": [
+    {
+      "file": "polish-album-minimum.png",
+      "source": ".runtime/visual-smoke-1798863026772358000/captures/polish-album-minimum.png",
+      "sha256": "d4ab32e88852cb75d5d70a8e864b76865cca141cf563e774f5bfc1d854bcd202",
+      "size_bytes": 2241068,
+      "width": 1720,
+      "height": 1280,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-album-wide.png",
+      "source": ".runtime/visual-smoke-1798863026772358000/captures/polish-album-wide.png",
+      "sha256": "e657ba499cc242b3a5b461cc0cb38fcad58ce5555511f7f13eb22d949f0c5500",
+      "size_bytes": 4306822,
+      "width": 2880,
+      "height": 1770,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-fonts-import.png",
+      "source": ".runtime/visual-smoke-1798863026772358000/captures/polish-fonts-import.png",
+      "sha256": "d3ba5589e12425dc14c4c412dd75215f449c8c027f187d37aa7e6bcce634263b",
+      "size_bytes": 4987681,
+      "width": 2880,
+      "height": 1770,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-now-playing-elrc.png",
+      "source": ".runtime/visual-smoke-1798863026772358000/captures/polish-now-playing-elrc.png",
+      "sha256": "90f315161b017ca9e53aa00974246f2bb36dbc6c011064c127c6a4b17d0c8ab8",
+      "size_bytes": 4823794,
+      "width": 2880,
+      "height": 1770,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-signal-direct.png",
+      "source": ".runtime/visual-smoke-1798863026772358000/captures/polish-signal-direct.png",
+      "sha256": "4e79ac1bb77499870fe7e251cf767c42317d47113ff6b945ab3f9faf8bbb6bc4",
+      "size_bytes": 4619890,
+      "width": 2880,
+      "height": 1770,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-signal-processed.png",
+      "source": ".runtime/visual-smoke-1798863026772358000/captures/polish-signal-processed.png",
+      "sha256": "3c3acb1e81b1feaef6ea3bf9c5e2e5c93d28143614677070268aeca3efc64206",
+      "size_bytes": 4602436,
+      "width": 2880,
+      "height": 1770,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-asio-diagnostics.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-asio-diagnostics.png",
+      "sha256": "29cd3352a7de9efaf370a2a97ed84dd8d7a7b10083c33de86f1f7b78eda8bc27",
+      "size_bytes": 3504179,
+      "width": 2480,
+      "height": 1640,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-custom-preset.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-custom-preset.png",
+      "sha256": "8b137cd9f0d1f27480a5afe79b4e6ece92e4e11c3c7958709444e8d522baca7a",
+      "size_bytes": 2066758,
+      "width": 2480,
+      "height": 1640,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-library-minimum.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-library-minimum.png",
+      "sha256": "1e6ea4111b43310187afdc9e8f9dcb8ab0c5e7d08f8292aadd42776883a08398",
+      "size_bytes": 2031259,
+      "width": 1720,
+      "height": 1280,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-library-scrolled.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-library-scrolled.png",
+      "sha256": "f21bb54cdf5c1ac2da5e41e60a233a69624b83186fe67ecee508d49e786ed354",
+      "size_bytes": 3476832,
+      "width": 2480,
+      "height": 1640,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-library-windows-grid.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-library-windows-grid.png",
+      "sha256": "1d24687cb9d826fbf1674f2226f994a4fc7224058d4175df1bf02b7aed22d6b4",
+      "size_bytes": 3340759,
+      "width": 2480,
+      "height": 1640,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-mini-transparent.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-mini-transparent.png",
+      "sha256": "828bf2411f7e716306b59df0ea786489d94080a5a7d607c7a551a21db1609aaf",
+      "size_bytes": 216474,
+      "width": 920,
+      "height": 224,
+      "top_left_alpha": 0,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-settings-appearance.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-settings-appearance.png",
+      "sha256": "29eeac73662ecf140bd0ece34687a7d31ad47ae71a6281dd178374bace38ad45",
+      "size_bytes": 3462705,
+      "width": 2480,
+      "height": 1640,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-settings-audio.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-settings-audio.png",
+      "sha256": "c5d08c9000636dc6539269d295fc0e680989e7a6ca2a5b2afb58a62b749b3c9e",
+      "size_bytes": 3458883,
+      "width": 2480,
+      "height": 1640,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    },
+    {
+      "file": "polish-settings-minimum.png",
+      "source": ".runtime/polish-smoke-1798863049058989000/captures/polish-settings-minimum.png",
+      "sha256": "f998ddb3b33a60999495b24fda1f7114e0526e3f5b449e54a847d502afb7bc03",
+      "size_bytes": 2020423,
+      "width": 1720,
+      "height": 1280,
+      "top_left_alpha": 236,
+      "native_capture_unchanged": true
+    }
+  ]
+}

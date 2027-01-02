@@ -157,6 +157,7 @@ impl Library {
         let mut removed = vec![];
         let mut report = ScanReport::default();
         let tracked = self.tracks("")?;
+        let pinned = self.pending_organize_ids()?;
         for path in paths {
             let cover = path.file_name().and_then(|p| p.to_str()).is_some_and(|n| {
                 matches!(
@@ -215,6 +216,9 @@ impl Library {
         removed.sort_unstable();
         removed.dedup();
         for id in removed {
+            if pinned.contains(&id) {
+                continue;
+            }
             let current: Option<String> = tx
                 .query_row("SELECT path FROM tracks WHERE id=?1", [id], |r| r.get(0))
                 .optional()?;

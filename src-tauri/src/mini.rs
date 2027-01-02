@@ -1,5 +1,27 @@
 //! Window construction is never performed by a synchronous IPC handler.
 use super::*;
+use tauri::utils::config::{Color, WindowConfig};
+
+// This same configuration is consumed by the builder and regression tests.
+fn window_config() -> WindowConfig {
+    WindowConfig {
+        label: "mini".into(),
+        title: "Lumen Mini".into(),
+        url: WebviewUrl::App("mini.html".into()),
+        width: 460.,
+        height: 112.,
+        resizable: false,
+        decorations: false,
+        transparent: true,
+        shadow: false,
+        background_color: Some(Color(0, 0, 0, 0)),
+        no_redirection_bitmap: cfg!(target_os = "windows"),
+        always_on_top: true,
+        skip_taskbar: true,
+        visible: false,
+        ..Default::default()
+    }
+}
 #[derive(Debug, Default, PartialEq)]
 enum Phase {
     #[default]
@@ -84,13 +106,15 @@ pub async fn mini_player(app: tauri::AppHandle) -> CommandResult<()> {
             lifecycle.ready(); drop(lifecycle);
             return reveal(&app);
         }
-        let builder = WebviewWindowBuilder::new(&app, "mini", WebviewUrl::App("mini.html".into()))
-            .title("Lumen Mini").inner_size(460., 112.).resizable(false)
-            .decorations(false).transparent(true).always_on_top(true).skip_taskbar(true).visible(false);
+        let builder = WebviewWindowBuilder::from_config(&app, &window_config()).map_err(error)?
+            .incognito(cfg!(debug_assertions) && std::env::var_os("LUMEN_SMOKE_TEST").is_some());
         #[cfg(target_os = "windows")]
         let builder = builder.data_directory(app.state::<AppState>().data.join("webview"));
         match builder.build() {
             Ok(window) => {
+                // Tauri forwards this to WebView2 Controller2's
+                // DefaultBackgroundColor, RGBA(0,0,0,0), before Mini is revealed.
+                window.set_background_color(Some(Color(0, 0, 0, 0))).map_err(error)?;
                 apply_backdrop(&window);
                 let handle = app.clone();
                 window.on_window_event(move |event| {
@@ -139,6 +163,22 @@ pub async fn restore_player(app: tauri::AppHandle) -> CommandResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mini_window_and_webview_start_transparent_without_native_frame_or_shadow() {
+        let config = window_config();
+        assert!(config.transparent);
+        assert!(!config.decorations);
+        assert!(!config.shadow);
+        let Color(r, g, b, a) = config.background_color.unwrap();
+        assert_eq!((r, g, b, a), (0, 0, 0, 0));
+        assert!(!config.visible, "Do not reveal an unpainted WebView");
+        assert!(config.always_on_top && config.skip_taskbar);
+        assert_eq!((config.width, config.height), (460., 112.));
+        assert!(
+            matches!(config.url, WebviewUrl::App(ref path) if path == std::path::Path::new("mini.html"))
+        );
+        assert_eq!(config.no_redirection_bitmap, cfg!(target_os = "windows"));
+    }
     #[test]
     fn rapid_open_close_failure_and_reopen_do_not_deadlock() {
         let mut l = Lifecycle::default();

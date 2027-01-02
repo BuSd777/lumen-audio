@@ -155,6 +155,26 @@ impl Default for DspSettings {
     }
 }
 impl DspSettings {
+    /// Preserve the user's filter curves while disabling every PCM transform.
+    pub fn without_processing(&self) -> Self {
+        let mut clean = self.clone();
+        clean.enabled = false;
+        for band in &mut clean.parametric {
+            band.enabled = false;
+        }
+        clean.preamp_db = 0.;
+        clean.replay_preamp_db = 0.;
+        clean.replay_gain = ReplayGainMode::Off;
+        clean.peak_protection = false;
+        clean.volume = 1.;
+        clean.balance = 0.;
+        clean.crossfeed = 0.;
+        clean.speed = 1.;
+        clean.tempo = 1.;
+        clean.pitch_semitones = 0.;
+        clean.silence_trim = false;
+        clean
+    }
     pub fn validate(&self) -> Result<()> {
         ensure!(matches!(self.bands, 10 | 15), "EQ requires 10 or 15 bands");
         ensure!(

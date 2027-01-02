@@ -27,6 +27,8 @@ pub struct Appearance {
     pub compact_player: bool,
     pub right_panel: bool,
     pub hidden_tabs: Vec<String>,
+    pub ui_font: String,
+    pub lyrics_font: String,
 }
 impl Default for Appearance {
     fn default() -> Self {
@@ -36,6 +38,8 @@ impl Default for Appearance {
             compact_player: true,
             right_panel: false,
             hidden_tabs: vec![],
+            ui_font: "nunito".into(),
+            lyrics_font: "nunito".into(),
         }
     }
 }
@@ -59,6 +63,11 @@ pub fn set_preferences(preferences: Preferences, app: tauri::AppHandle) -> Comma
             .map_err(error)?;
     }
     let state = app.state::<AppState>();
+    if !crate::typography::valid_font(&state.data, &preferences.appearance.ui_font)
+        || !crate::typography::valid_font(&state.data, &preferences.appearance.lyrics_font)
+    {
+        return Err("Неизвестный шрифт. Импортируйте файл в профиль.".into());
+    }
     let old = state.preferences.lock().unwrap().clone();
     if old.output_device != preferences.output_device {
         state
@@ -278,7 +287,7 @@ pub async fn edit_tags(
     .await
     .map_err(error)?
 }
-fn refresh_queue(app: &tauri::AppHandle) -> CommandResult<()> {
+pub(crate) fn refresh_queue(app: &tauri::AppHandle) -> CommandResult<()> {
     let state = app.state::<AppState>();
     let tracks = state.library.lock().unwrap().tracks("").map_err(error)?;
     let mut queue = state.queue.lock().unwrap();
@@ -371,7 +380,7 @@ pub async fn organize_apply(plan: OrganizePlan, app: tauri::AppHandle) -> Comman
         {
             return Err("План изменился. Повторите предпросмотр.".into());
         }
-        lib.organize_apply(&expected).map_err(error)?;
+        lib.organize_logged(&expected).map_err(error)?;
         drop(lib);
         refresh_queue(&app)?;
         let _ = app.emit("library-changed", ());

@@ -1,0 +1,152 @@
+{
+  "checks": [
+    {
+      "label": "Wide album has expressive artwork and tracks to its right",
+      "ok": true
+    },
+    {
+      "label": "At least twelve real album rows fit without scrolling",
+      "ok": true
+    },
+    {
+      "label": "Album rows communicate single-click playback",
+      "ok": true
+    },
+    {
+      "label": "Row center hit target belongs to visible row",
+      "ok": true
+    },
+    {
+      "label": "Heart action does not propagate into playback",
+      "ok": true
+    },
+    {
+      "label": "Album adapts to minimum width",
+      "ok": true
+    },
+    {
+      "label": "Row center hit target belongs to visible row",
+      "ok": true
+    },
+    {
+      "label": "Row center hit target belongs to visible row",
+      "ok": true
+    },
+    {
+      "label": "Four bundled fonts plus imported profile font are independently selectable",
+      "ok": true
+    },
+    {
+      "label": "UI uses selected local font",
+      "ok": true
+    },
+    {
+      "label": "Lyrics have no external frame or shadow",
+      "ok": true
+    },
+    {
+      "label": "Lyrics scroll without a visible scrollbar stripe",
+      "ok": true
+    },
+    {
+      "label": "Active lyric is pure white on a transparent line",
+      "ok": true
+    },
+    {
+      "label": "ELRC active word is white",
+      "ok": true
+    },
+    {
+      "label": "Ambient has no static blue or green default blobs",
+      "ok": true
+    },
+    {
+      "label": "Signal Path does not present processing as unavailable hardware",
+      "ok": true
+    },
+    {
+      "label": "One click disables every processing stage",
+      "ok": true
+    },
+    {
+      "label": "Signal Path shows the actual negotiated output",
+      "ok": true
+    },
+    {
+      "label": "Zero underruns during center clicks fonts lyrics and direct mode",
+      "ok": true
+    },
+    {
+      "label": "No WebView errors",
+      "ok": true
+    }
+  ],
+  "error": null,
+  "errors": [],
+  "metrics": [
+    {
+      "cover": {
+        "height": 350,
+        "width": 350
+      },
+      "cover_right": 603,
+      "list_left": 719.953125,
+      "row_height": 36,
+      "visible_rows": 12
+    },
+    {
+      "click_x": 1049.46875,
+      "click_y": 352.9375,
+      "row": "album-track ",
+      "target": "H3"
+    },
+    {
+      "click_x": 516.5,
+      "click_y": 382.9375,
+      "row": "track-row ",
+      "target": "DIV"
+    },
+    {
+      "click_x": 516.5,
+      "click_y": 333.9375,
+      "row": "track-row ",
+      "target": "DIV"
+    },
+    {
+      "lyric_background": "rgba(0, 0, 0, 0)",
+      "lyric_border": "0px",
+      "lyric_color": "rgb(255, 255, 255)"
+    },
+    {
+      "ambient": "radial-gradient(at 14% 30%, rgba(90, 66, 63, 0.48), rgba(0, 0, 0, 0) 68%), radial-gradient(at 86% 16%, rgba(55, 38, 44, 0.36), rgba(0, 0, 0, 0) 66%), radial-gradient(at 80% 92%, rgba(118, 95, 86, 0.32), rgba(0, 0, 0, 0) 70%)",
+      "lyrics_font": "Lumen font9786b063c6663c98ttf, sans-serif"
+    }
+  ],
+  "stage": "polish-signal-direct",
+  "status": {
+    "backend": "CoreAudio · Hog · F32",
+    "buffer_underruns": 0,
+    "buffering": false,
+    "device": "Динамики MacBook Pro",
+    "device_underruns": 0,
+    "direct_active": true,
+    "error": null,
+    "exclusive": true,
+    "external_decoder": false,
+    "index": 0,
+    "output_bit_depth": 32,
+    "output_format": "2 ch · F32",
+    "output_notice": null,
+    "playing": false,
+    "position": 13.812063492063492,
+    "rendered_frames": 518592,
+    "sample_rate": 44100,
+    "source_rate": 44100,
+    "stream_opens": 2,
+    "underruns": 0,
+    "vu_peak": [
+      0.016349165,
+      0.016349165
+    ]
+  }
+}

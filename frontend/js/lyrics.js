@@ -6,14 +6,15 @@ export class LyricsViews {
  invalidate(){this.requests.clear();}
  async load(track,container,force=false){
   const token=Symbol();this.tokens.set(container,token);this.views.delete(container);
+  if(track.id<0){container.innerHTML='<p class="lyrics-message">Текст доступен для локальной музыки.</p>';return;}
   container.innerHTML='<p class="lyrics-message" role="status">Читаем текст…</p>';
   if(force)this.requests.delete(track.id);
   if(!this.requests.has(track.id))this.requests.set(track.id,invoke('get_lyrics',{id:track.id}).catch(e=>{this.requests.delete(track.id);throw e;}));
   try{
    const lyrics=await this.requests.get(track.id);
    if(!container.isConnected||this.tokens.get(container)!==token)return;
-   container.innerHTML='<div class="lyrics-source">'+esc(lyrics.source)+(lyrics.synchronized?' · синхронный текст':'')+'</div>'+(lyrics.synchronized?lyrics.lines.map((line,i)=>'<button class="lyric-line" data-line="'+i+'" data-at="'+line.at_ms+'" title="Перейти к '+(line.at_ms/1000).toFixed(1)+' с">'+esc(line.text||'…')+'</button>').join(''):'<p class="lyrics-message">'+esc(lyrics.plain||'Добавьте .lrc рядом с аудиофайлом или найдите текст онлайн.')+'</p><button class="pill compact" data-lyrics-search>Найти в LRCLIB</button>');
-   container.querySelectorAll('[data-at]').forEach(b=>b.onclick=()=>this.context.run(()=>invoke('seek',{position:Number(b.dataset.at)/1000})));
+   container.innerHTML='<div class="lyrics-source">'+esc(lyrics.source)+(lyrics.synchronized?' · синхронный текст':'')+'</div>'+(lyrics.synchronized?lyrics.lines.map((line,i)=>'<button class="lyric-line" data-line="'+i+'" data-at="'+line.at_ms+'" title="Перейти к '+(line.at_ms/1000).toFixed(1)+' с">'+(line.words?.length?line.words.map(w=>'<span class="lyric-word" data-word-at="'+w.at_ms+'">'+esc(w.text)+'</span>').join(''):esc(line.text||'…'))+'</button>').join(''):'<p class="lyrics-message">'+esc(lyrics.plain||'Добавьте .lrc рядом с аудиофайлом или найдите текст онлайн.')+'</p><button class="pill compact" data-lyrics-search>Найти в LRCLIB</button>');
+   container.querySelectorAll('button[data-at]').forEach(b=>b.onclick=()=>this.context.run(()=>invoke('seek',{position:Number(b.dataset.at)/1000})));
    container.querySelector('[data-lyrics-search]')?.addEventListener('click',()=>this.context.run(async()=>{
     const preferences={...this.context.state.preferences,online_lyrics:true};
     await invoke('set_preferences',{preferences});this.context.state.preferences=preferences;await this.load(track,container,true);
@@ -26,9 +27,10 @@ export class LyricsViews {
    if(!container.isConnected){this.views.delete(container);continue;}
    if(!lyrics.synchronized||container.hidden||!container.clientHeight)continue;
    const active=activeLine(lyrics.lines,position),height=container.clientHeight,width=container.clientWidth;
+   const words=[...container.querySelectorAll('[data-line="'+active+'"] .lyric-word')],at=Math.round(position*1000);let word=-1;words.forEach((n,i)=>{if(Number(n.dataset.wordAt)<=at)word=i;});words.forEach((n,i)=>{n.classList.toggle('is-active',i===word);n.classList.toggle('is-sung',i<word);});
    if(active===lyrics.active&&height===lyrics.height&&width===lyrics.width)continue;
    lyrics.active=active;lyrics.height=height;lyrics.width=width;
-   container.querySelectorAll('[data-line]').forEach(n=>{const current=Number(n.dataset.line)===active;n.classList.toggle('is-current',current);if(current){n.setAttribute('aria-current','true');
+   container.querySelectorAll('[data-line]').forEach(n=>{const current=Number(n.dataset.line)===active;n.classList.toggle('is-current',current);n.classList.toggle('is-near',Math.abs(Number(n.dataset.line)-active)<=2);if(current){n.setAttribute('aria-current','true');
     const lineRect=n.getBoundingClientRect(),panelRect=container.getBoundingClientRect();
     const top=container.scrollTop+lineRect.top-panelRect.top-container.clientTop-container.clientHeight/2+lineRect.height/2;
     container.scrollTo({top:Math.max(0,top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});

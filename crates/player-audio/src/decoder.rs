@@ -25,6 +25,7 @@ struct NativeDecoder {
     track_id: u32,
     pub sample_rate: u32,
     pub channels: u32,
+    pub bit_depth: Option<u32>,
     scratch: Vec<f32>,
     trim: Option<crate::mp4_trim::Trim>,
     packet_trim: bool,
@@ -38,8 +39,20 @@ impl NativeDecoder {
         if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
             hint.with_extension(ext);
         }
-        let file = File::open(path).with_context(|| format!("Cannot open {}", path.display()))?;
-        let source = MediaSourceStream::new(Box::new(file), Default::default());
+        let remote = path
+            .to_str()
+            .is_some_and(|s| s.starts_with("http://") || s.starts_with("https://"));
+        let source = if remote {
+            let (source, ext) = crate::network::NetworkSource::open(path.to_str().unwrap())?;
+            if !ext.is_empty() {
+                hint.with_extension(&ext);
+            }
+            MediaSourceStream::new(Box::new(source), Default::default())
+        } else {
+            let file =
+                File::open(path).with_context(|| format!("Cannot open {}", path.display()))?;
+            MediaSourceStream::new(Box::new(file), Default::default())
+        };
         let format = symphonia::default::get_probe()
             .probe(
                 &hint,
@@ -65,6 +78,7 @@ impl NativeDecoder {
             .context("Create audio decoder")?;
         let sample_rate = params.sample_rate.context("Unknown sample rate")?;
         let channels = params.channels.as_ref().map_or(2, |c| c.count() as u32);
+        let bit_depth = params.bits_per_sample;
         let track_id = track.id;
         let expected_frames =
             if params.codec == symphonia::core::codecs::audio::well_known::CODEC_ID_FLAC {
@@ -76,7 +90,7 @@ impl NativeDecoder {
             .extension()
             .and_then(|s| s.to_str())
             .is_some_and(|s| matches!(s.to_ascii_lowercase().as_str(), "m4a" | "mp4" | "alac"));
-        let trim = if is_mp4 && track.delay.unwrap_or(0) == 0 {
+        let trim = if !remote && is_mp4 && track.delay.unwrap_or(0) == 0 {
             crate::mp4_trim::read(path, track_id, sample_rate)?
         } else {
             None
@@ -92,6 +106,7 @@ impl NativeDecoder {
             track_id,
             sample_rate,
             channels,
+            bit_depth,
             scratch: vec![],
             trim,
             packet_trim,
@@ -187,6 +202,7 @@ impl Drop for ExternalDecoder {
     }
 }
 pub struct Decoder {
+    pub bit_depth: Option<u32>,
     native: Option<NativeDecoder>,
     external: Option<ExternalDecoder>,
     wavpack: std::vec::IntoIter<[f32; 2]>,
@@ -198,6 +214,12 @@ impl Decoder {
         match Self::open_native(path) {
             Ok(decoder) => Ok(decoder),
             Err(original) => {
+                if path
+                    .to_str()
+                    .is_some_and(|s| s.starts_with("http://") || s.starts_with("https://"))
+                {
+                    return Err(original);
+                }
                 let ffmpeg = EXTERNAL_DECODER.read().unwrap().clone();
                 let Some(ffmpeg) = ffmpeg else {
                     return Err(original);
@@ -225,6 +247,7 @@ impl Decoder {
                     native: None,
                     external: Some(ExternalDecoder { child, stdout }),
                     wavpack: vec![].into_iter(),
+                    bit_depth: None,
                     sample_rate: 48000,
                     channels: 2,
                 })
@@ -281,6 +304,7 @@ impl Decoder {
                 native: None,
                 external: None,
                 wavpack: pcm.into_iter(),
+                bit_depth: (!stream.is_float).then_some(stream.bits_per_sample),
                 sample_rate: stream.sample_rate,
                 channels: stream.channels,
             });
@@ -288,7 +312,9 @@ impl Decoder {
         let native = NativeDecoder::open(path)?;
         let sample_rate = native.sample_rate;
         let channels = native.channels;
+        let bit_depth = native.bit_depth;
         Ok(Self {
+            bit_depth,
             native: Some(native),
             external: None,
             wavpack: vec![].into_iter(),
@@ -360,6 +386,9 @@ pub struct SegmentDecoder {
     post: u64,
 }
 impl SegmentDecoder {
+    pub fn bit_depth(&self) -> Option<u32> {
+        self.decoder.bit_depth
+    }
     pub fn open(path: &Path, region: Option<crate::region::AudioRegion>) -> Result<Self> {
         let decoder = Decoder::open(path)?;
         let sample_rate = decoder.sample_rate;

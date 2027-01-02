@@ -1,108 +1,138 @@
 # Lumen Audio
 
-Локальный музыкальный плеер на Rust и Tauri v2 с настоящим нативным стеклом окна и небольшим статическим интерфейсом. macOS: CoreAudio, NSGlassEffectView на macOS 26+ с fallback на NSVisualEffectView. Windows: WASAPI shared и опциональный Exclusive, Acrylic с fallback на Mica; для обоих окон запрашиваются скругления Windows 11 через DWMWCP_ROUND. Весь звук обрабатывается в Rust независимо от WebView.
+**Аудиофильский плеер на Rust: ваша коллекция, прозрачный аудиотракт и Liquid Glass без перегруженных настроек.**
 
-Ветка `feat/musicbee-parity` развивает 0.1.0. [Матрица MusicBee](PARITY_MATRIX.md) содержит 90 групп функций, ограничения и план волн. [Проверки аудиоэтапа](docs/AUDIO_VALIDATION.md) и [Волны 1](docs/PARITY_VALIDATION.md) отделены от исторического [релиза 0.1.0](RELEASE_READY.md).
+Звук декодируется и обрабатывается в Rust независимо от WebView. CoreAudio, WASAPI Exclusive, фактический Signal Path, Parametric / AutoEQ и EBU R128 помогают понимать, что происходит между файлом и устройством.
 
-## Запуск на этом Mac
+Версия приложения — **0.2.0**, первый выпуск этой волны — **v0.2.0-beta.1**. [Релизы и загрузки](https://github.com/rileysh-dev/lumen-audio/releases) · [Actions](https://github.com/rileysh-dev/lumen-audio/actions) · [Матрица MusicBee](PARITY_MATRIX.md) · [Финальные проверки и скриншоты](docs/POLISH_VALIDATION.md).
 
-Собранное приложение: `target/debug/bundle/macos/Lumen Audio.app`. Откройте его в Finder или выполните:
+## Скачать и запустить
 
-```sh
-open 'target/debug/bundle/macos/Lumen Audio.app'
-```
+### Windows Portable ZIP
 
-Нажмите **Добавить музыку** и выберите свою папку. Сканирование и Watch Folders читают файлы, хранят индекс/обложки отдельно. Запись тегов и организация файлов выполняются явным действием в редакторе/предпросмотре; оригиналы при записи тегов сохраняются рядом в `.lumen-….bak`. Кнопка **Тестовая коллекция** создаёт шесть собственных тихих синусоидальных сигналов с обложками. Это инженерные сигналы, не музыкальные записи.
+1. Скачайте **Lumen-Audio-0.2.0-windows-x64-portable.zip** из Assets релиза.
+2. Распакуйте **всю папку** в доступное для записи место.
+3. Запустите **Lumen-Audio-Portable.exe**. Установка и права администратора не нужны.
 
-## Возможности
+Рядом должны оставаться **portable.flag**, **WebView2/** и **data/**. Включён **fixed Microsoft WebView2**, отдельная установка runtime для Portable не требуется. Медиатека, настройки, DSP, профили EQ, подписки, позиции эпизодов, очередь скробблинга, журнал Undo, кэш, логи и профиль WebView остаются в **./data/**. Недоступный для записи каталог вызывает ошибку без молчаливого fallback в AppData.
 
-- Native Rust: FLAC, WAV, ALAC, AAC/M4A, MP3, Ogg Vorbis, Opus, AIFF и lossless WavPack mono/stereo. Для редких APE/TAK/MPC/WMA можно явно выбрать локальный ffmpeg в «Аудиоинструменты → DSP». [Форматы и ограничения](docs/AUDIO_VALIDATION.md).
-- CUE UTF-8/CP1251/Shift-JIS: виртуальные треки, теги листа, очередь и непрерывный decoder/SRC внутри образа; INDEX 00/01, PREGAP/POSTGAP, split export в конвертере.
-- Встроенный BS.1770 / EBU R128 / ReplayGain 2 scanner: Track/Album LUFS и true peak, предпросмотр, запись через Lofty с оригинальными резервными копиями и проверяемый откат.
-- «Аудиоинструменты»: Signal Path с фактическими частотой/форматом/режимом, независимый параметрический каскад, AutoEQ import/export и пресеты, Speed/Tempo/Pitch, Crossfeed, Silence Trimmer, L/R VU.
-- Пакетная очередь конвертера: WAV/FLAC 16/24 bit, Opus, Ogg Vorbis; MP3/AAC — через выбранный локальный ffmpeg. Шаблоны, теги/обложки, опциональный RG/DSP, отмена и отказ заменять существующий файл. Рендер одного трека пока хранится в памяти.
-- Stereo float32 DSP, soft-knee limiter, громкость, ReplayGain Off / Track / Album, отдельный preamp и защита по известному peak. Выбранный отсутствующий тег даёт 0 dB без подмены Track/Album.
-- 10/15 biquad EQ: gain ±18 dB, частота и Q каждой полосы, пресеты и интерактивная АЧХ. Параметры сглаживаются, смена конфигурации фильтров использует 25 ms crossfade.
-- Единый output stream и SPSC ring с запасом около 4 s (минимум 65 536 stereo frames; Crossfade увеличивает его). Следующие треки декодируются заранее. На обычной границе треков устройство не переоткрывается; rubato sinc resampler сохраняет состояние между соседними треками одной исходной частоты.
-- Gapless при Crossfade 0; перекрытие 0–12 s с ReplayGain каждого источника до суммирования. WASAPI Exclusive и CoreAudio Integer/Hog запрашиваются опционально с Shared fallback. Direct PCM обходит DSP при совпадении rates и effective Exclusive; bit-perfect не сертифицирован.
-- AutoEQ / Equalizer APO: PK, Low/High Shelf, Fc/Gain/Q и Preamp; сохранённые профили, баланс L/R. Есть открытый измеренный AutoEq-пресет realme Buds Air 7 Pro (ANC on), Regan Cipher/MIT. Для Air 8 Pro — только явно подписанная нейтральная отправная точка без измерений.
-- FFT2048, Hann window, 96 логарифмических bins, поток событий с целью 60 Hz; Canvas рисует столбики или волну из реальных магнитуд. При паузе спектр затухает.
-- SQLite: Watch Folders, incremental rescan/rename, Column Browser Жанр → Артист → Альбом, поиск, рейтинг 0–5, play/skip count, вероятные дубликаты. Умные плейлисты AND/OR, Auto-DJ, Play Next/Enqueue, импорт/экспорт M3U/M3U8/PLS.
-- Lofty tag editor с массовой записью/сменой обложек и предпросмотр переноса файлов по шаблону; ID плейлистов сохраняются, `.lrc` следует за аудиофайлом. Обложки в кэше сжимаются до JPEG 640 px.
-- Dark Glass / Light Glass / Clear, амбиент по цветам обложки, Now Playing, синхронные `.lrc`/SYLT (milliseconds) и USLT/Lyrics, Mini-Player поверх окон и Theater/Cover Fullscreen.
-- Системные Play/Pause/Next/Previous и Now Playing metadata через Souvlaki. Физические медиаклавиши требуют отдельной проверки на конкретной системе.
+Для обновления закройте приложение, распакуйте новую версию отдельно и перенесите свою data/. Исходная музыка остаётся по выбранным путям; они должны быть доступны. **Не передавайте свою data/ другим людям:** там могут быть ключи подключений. Обновляйте весь пакет, чтобы обновить fixed WebView2.
 
-Глобальные настраиваемые клавиши: **⌘/Ctrl Alt Space**, **⌘/Ctrl Alt ←/→**. Локальные: **Space** — пауза, **⌘/Ctrl K** — поиск, **⌘/Ctrl ←/→** — предыдущий/следующий, **Escape** — закрыть панель/Theater или вернуться из Mini-Player.
+В бета-релизе 0.2.0 доступен Windows Portable. Windows x64 **NSIS .exe** и **MSI .msi** в релизе 0.1.0 относятся к предыдущей версии. Workflow умеет собирать новые установщики отдельно.
 
-## Сборка
+### macOS
 
-Нужен Rust stable (в этой сессии 1.100.0), системные средства сборки Tauri v2 и WebView. На macOS нужны Apple Command Line Tools; для Windows — MSVC Build Tools / Windows SDK и WebView2. Фронтенд не требует npm install и не имеет node_modules.
+Готовый **.dmg** для Apple Silicon опубликован в 0.1.0; пакет 0.2.0 для macOS в этом релизе не публикуется. Откройте DMG, перенесите **Lumen Audio.app** в Applications и запустите. Минимальная macOS — 12. На macOS 26+ используется NSGlassEffectView, на более старых — NSVisualEffectView. Главное окно Windows использует Acrylic / Mica с CSS fallback; Mini сохраняет прозрачные углы.
 
-```sh
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
+Пакеты **не подписаны и не нотарифицированы**. SmartScreen / Gatekeeper могут потребовать явного разрешения запуска. Проверяйте источник и SHA256SUMS.txt; отключать системную защиту целиком не требуется.
+
+## Звук и медиатека
+
+- **Bit-Perfect / Direct PCM.** Опциональный обход DSP при прозрачных настройках, совпадении частот и реально активном Exclusive. Signal Path показывает фактическую обработку. Цифровая bit-perfect сертификация не заявляется; внутренний PCM — float32, сохранность исходного PCM32 не гарантируется.
+- **WASAPI Exclusive:** event-driven вывод, integer / float negotiation и MMCSS Pro Audio. **CoreAudio:** Shared и опциональный Hog с проверкой владения и physical format. При недоступности — Shared fallback с объяснением в Signal Path.
+- **Parametric EQ / AutoEQ:** 10/15 полос, независимый параметрический каскад, PK / Low Shelf / High Shelf, Fc / Gain / Q / Preamp, Equalizer APO import / export и пользовательские профили. Для realme Buds Air 7 Pro есть измеренный AutoEq; для Air 8 Pro — явно подписанная нейтральная отправная точка.
+- **EBU R128 / BS.1770 / ReplayGain 2:** Track / Album LUFS и true peak, предпросмотр, резервные копии и откат записи тегов. RG Off / Track / Album, preamp и peak protection; отсутствующий тег не подменяется другим режимом.
+- Native FLAC, WAV, ALAC, AAC/M4A, MP3, Ogg Vorbis, Opus, AIFF и lossless WavPack mono/stereo. Для APE / TAK / MPC / WMA можно явно выбрать локальный ffmpeg. Конвертер: WAV / FLAC / Opus / Vorbis; MP3 / AAC — через ffmpeg.
+- **CUE:** UTF-8 / CP1251 / Shift-JIS, виртуальные треки, INDEX 00/01, PREGAP / POSTGAP, непрерывный decoder/SRC внутри образа и split export.
+- Gapless при Crossfade 0; crossfade 0–12 с, rubato sinc SRC, Speed / Tempo / Pitch, Crossfeed, Silence Trimmer, L/R VU и FFT реального выхода. Обычная граница локальных треков не переоткрывает устройство.
+- SQLite, Watch Folders, поиск, Жанр → Артист → Альбом, рейтинг, play / skip count, умные плейлисты AND / OR, Auto-DJ, Play Next / Enqueue и M3U / M3U8 / PLS. Альбом раскрывается в полный нумерованный список по disc / track.
+- **Synced Lyrics:** .lrc / ELRC с timing слов, ID3 SYLT / USLT, Vorbis / FLAC и MP4 lyrics; белая подсветка без рамки, автопрокрутка и seek по строке. Опциональный LRCLIB ищет отсутствующий текст по метаданным и длительности.
+- **Оформление:** крупная обложка и компактные строки альбома, воспроизведение кликом, мягкий ambient из цветов обложки; боковые настройки, четыре встроенных шрифта (Nunito Sans, Manrope, Rubik, Golos Text) и импорт своего, отдельно для интерфейса и текста. Signal Path включает чистый тракт одной кнопкой; диагностика ASIO / FlexASIO доступна в настройках аудио.
+- Dark / Light / Clear Glass, цвет обложки, Now Playing, отдельный Mini-Player, Theater, **Compact / Wide bar**, правая панель «Очередь + Слова», медиаклавиши и восстановление позиции при запуске.
+
+## Радио, подкасты и полезный паритет MusicBee
+
+| Где | Возможности |
+|---|---|
+| **Радио и подкасты → Радио** | Свой HTTP(S) MP3 / AAC / Ogg / Icecast поток, удалённый или локальный M3U / PLS, несколько станций из плейлиста, избранное. Тот же Rust-движок, ICY metadata-блоки отделяются от аудио. |
+| **Радио и подкасты → Подкасты** | RSS / Atom, эпизоды, ручное обновление, локальная загрузка и автоматическая позиция. Обновление RSS сохраняет ID и закладку. Отписка сохраняет эпизоды и позиции. |
+| **Настройки → Подключения** | Last.fm / ListenBrainz, локальная офлайн-очередь с отдельными подтверждениями, автоматическими повторами и ручным retry. Пауза и seek не засчитываются как прослушивание. |
+| **Выбранные треки → Файлы** | Auto-Organize по теговому шаблону. Обязательный dry-run, проверка конфликтов, перенос .lrc и сохранение ID / ссылок плейлистов. |
+| **Файлы и устройства → Журнал и Undo** | Постоянный журнал до перемещения, пути каждого файла / sidecar и SHA-256. Undo проверяет содержимое и свободные исходные пути; поддерживает незавершённые операции. |
+| **Дубликаты** | SHA-256 идентичных байтов и название / исполнитель / длительность ±1 с. Хешируются кандидаты одинакового размера. Ошибки чтения видны, кнопок удаления нет. |
+| **Файлы и устройства → На устройство** | Библиотека / очередь / плейлист → Pixel 7a, POCO F1 или папка / диск. Dry-run, оригиналы, относительный M3U8, проверка SHA-256 и пропуск совпавших файлов. Обновляются только собственные неизменённые копии; чужие / изменённые файлы дают конфликт. Удаления нет. |
+| **Рабочие вкладки** | Независимые представления библиотеки / плейлистов с поиском и фильтрами. Состояние сохраняется. ⌘/Ctrl T — новая, ⌘/Ctrl W — закрыть внутреннюю, Ctrl Tab — следующая. |
+
+Last.fm требует собственные API key, shared secret и **уже авторизованный session key**; ListenBrainz — пользовательский token. Пустые поля сохраняют ранее введённые значения. «Забыть ключи» выключает отправку, сохраняя очередь. Ключи хранятся локально без шифрования; на Unix файлы создаются с правами 0600. В bootstrap и ответы Remote API они не включаются.
+
+Скробблинг учитывает локальную музыку длиннее 30 секунд после половины длительности или 4 минут фактического воспроизведения. Радио без разметки композиций и подкасты не скробблятся. При потере ответа после принятия записи возможен повтор: exactly-once через сеть не гарантируется.
+
+## Локальный Remote API
+
+**Настройки → Подключения → Локальный пульт.** По умолчанию выключен; при включении слушает **127.0.0.1:18732**. LAN — отдельный тумблер для 0.0.0.0. HTTP без TLS предназначен для доверенной домашней сети; токен даёт управление воспроизведением. Показать / заменить токен можно отдельной кнопкой. Замена отключает старый токен.
+
+| Метод / путь | JSON |
+|---|---|
+| GET /v1/status | Трек, позиция, volume, playing / buffering, rate, underruns |
+| GET /v1/queue | ID и метаданные без локальных путей |
+| POST /v1/transport | {"action":"play"}; также pause, toggle, next, previous |
+| POST /v1/seek | {"position":60}; прямой эфир не перематывается |
+| POST /v1/volume | {"volume":0.5}; диапазон 0–1 |
+
+Каждый запрос требует **Authorization: Bearer <токен>**, POST — **Content-Type: application/json**. Cross-origin запросы браузера, chunked bodies и слишком большие запросы отклоняются. API не предоставляет чтение файлов, запуск команд или изменение библиотеки.
+
+## Сборка и запуск из исходников
+
+Нужны **Rust 1.100.0**, Node.js 24 и Python 3.11+ для проверок / упаковки. Rust-зависимости фиксированы в Cargo.lock. Frontend — статические ES-модули, **npm install не нужен**.
+
+- macOS: Xcode Command Line Tools (xcode-select --install).
+- Windows x64: MSVC Build Tools, workload Desktop development with C++, Windows SDK и WebView2 для установленной / dev-версии.
+
+Команды выполняются **из корня клонированного репозитория**:
+
+~~~sh
 cargo fmt --all -- --check
-npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build
-```
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --all-targets --locked
+cargo test --workspace --doc --locked
+node --test scripts/audio_ui.test.mjs scripts/beta_ui.test.mjs scripts/services_ui.test.mjs scripts/polish_ui.test.mjs
+python3 scripts/test_portable.py
+~~~
 
-Для быстрой локальной .app-сборки:
+На Windows используйте python вместо python3, если так называется интерпретатор.
 
-```sh
-npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --debug --bundles app
-```
+Разработка:
 
-CLI вызывается из временного npm cache. frontendDist указывает прямо на frontend/. В dev/test отключены debug symbols и incremental; в dev оптимизированы rubato/player-audio для запаса realtime DSP/SRC. Release использует strip и thin LTO.
+~~~sh
+npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri dev
+~~~
 
-## Windows для друга
+macOS .app / .dmg:
 
-[Workflow](.github/workflows/build.yml) запускается при push в main, теге v*, pull request или вручную. Он проверяет форматирование, тесты всех workspace targets, doctests и Clippy, затем по умолчанию собирает только Windows x64 на windows-2022. Ручной запуск с `target=all` дополнительно собирает macOS arm64 на macos-latest; `target=windows` выбран по умолчанию, чтобы экономить минуты приватного репозитория. Rust зафиксирован на 1.100.0, Tauri CLI — на 2.13.1; зависимости берутся из Cargo.lock.
+~~~sh
+npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --bundles app,dmg -- --locked
+~~~
 
-После загрузки репозитория на GitHub откройте **Actions → Test and build Lumen Audio → Run workflow**. В успешном запуске скачайте один из артефактов и распакуйте ZIP:
+Windows PowerShell, установщики:
 
-- **Lumen-Audio-windows-x64-exe** — NSIS-установщик `.exe` для друга с Windows 11.
-- **Lumen-Audio-windows-x64-msi** — альтернативный MSI-установщик `.msi`.
-- **Lumen-Audio-macos-arm64-dmg** — образ `.dmg` для Apple Silicon, только при `target=all`.
-
-Достаточно установить один Windows-пакет. Наличие `.exe` и `.msi` проверяется раздельно; артефакты хранятся 14 дней. Главное окно сохраняет системные кнопки закрытия/сворачивания, Mini-Player остаётся отдельным окном поверх остальных. Acrylic, Mica и скругления применяются по возможности; при недоступности эффекта остаётся CSS Glass.
-
-Для сборки на Windows с Rust 1.100.0, Node.js 24, MSVC Build Tools и Windows SDK:
-
-```powershell
+~~~powershell
 rustup target add x86_64-pc-windows-msvc
 npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --ci --target x86_64-pc-windows-msvc --bundles "nsis,msi" -- --locked
-```
+~~~
 
-Установщики появятся в `target/x86_64-pc-windows-msvc/release/bundle/nsis/` и `msi/`. Полная Windows-сборка коммита `d70d621` прошла 1 января 2027 в приватном репозитории `BuSd777/lumen-audio`: [успешный запуск Actions](https://github.com/BuSd777/lumen-audio/actions/runs/53109076468). EXE и `SHA256SUMS.txt` сохранены локально в `dist-windows/`; каталог исключён из Git. [Краткий статус готовности](RELEASE_READY.md).
+Результат — target/release/bundle/ либо target/<target>/release/bundle/ при явном target. Portable после Windows-сборки:
 
-На Mac проверяется весь workspace и все targets для MSVC без линковки:
+~~~powershell
+python scripts/download_webview2.py target/portable-webview2
+python scripts/package_portable.py --exe target/x86_64-pc-windows-msvc/release/lumen-audio.exe --webview2 "<путь к распакованному fixed WebView2 из предыдущей команды>" --version 0.2.0 --output dist-windows/Lumen-Audio-0.2.0-windows-x64-portable.zip
+~~~
 
-```sh
-RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc \
-  cargo check --workspace --all-targets --target x86_64-pc-windows-msvc --no-default-features --locked
-RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc \
-  cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc --no-default-features --locked -- -D warnings
-```
+Теги v* запускают [workflow](.github/workflows/build.yml): тесты / Clippy, macOS arm64 .app.zip + .dmg, Windows x64 Portable ZIP с fixed WebView2 + NSIS + MSI, SHA-256 и публикация GitHub Release. Суффикс -beta.1 создаёт prerelease. Ручной запуск по умолчанию собирает Windows; target=all добавляет macOS.
 
-Путь `llvm-rc` соответствует установленному Homebrew LLVM на этом Mac. `--no-default-features` отключает bundled SQLite C для cross-typecheck; это проверка типов, не Windows hardware. Полная линковка SQLite, WebView2, приложения и установщиков выполняется на Windows runner с SDK. macOS .app и Windows installers пока не подписаны и не нотарифицированы.
+В profile.dev сохранены **debug = 0, incremental = false**. Для rubato / player-audio включена dev-оптимизация; release использует thin LTO. Debug GUI smoke: timeout -k 2s 43s python3 scripts/run_native_smoke.py services (также beta, audio, regression, polish, visual). Ожидание отчёта ограничено 39 секундами; данные каждого прогона изолированы в .runtime/.
 
-## Импорт MusicBee
+## Данные и честные ограничения
 
-Выберите файл через **Импорт MusicBee**: .sde с секцией [Equalizer], XML .ini с распознанным ручным 10/15-band EQ, AutoEQ/Equalizer APO `.txt`, DSP `.json` либо локальный M3U/M3U8/PLS. Исходный файл открывается только для чтения. Плейлист индексирует только перечисленные доступные аудиофайлы, сохраняет порядок и повторы; соседние папки не сканируются. Интернет-адреса и XML DTD/entities отклоняются. Пути Windows на Mac нужно предварительно перенести/исправить.
+Установленная версия использует стандартный Tauri app-data каталог audio.lumen.player. LUMEN_DATA_DIR задаёт отдельный каталог диагностики. Portable выбирает sibling data/ по portable.flag, существующей data/, имени EXE с portable или LUMEN_PORTABLE=1; override при Portable игнорируется. data/, target/, .runtime/ и пакеты исключены из Git.
 
-Бинарная .mbl не импортируется: исследованная схема неполная. Экспортируйте плейлист из MusicBee в M3U. Smart ReplayGain All и параметры драйверов из MusicBee не переносятся автоматически.
+- Аппаратные WASAPI Exclusive / SMTC и Windows UI требуют приёмки на Windows. MSVC check, Clippy и CI-сборка её не заменяют. Цифровой loopback Bit-Perfect не выполнялся.
+- Нет ASIO, DSD / DoP, VST / Winamp bridge, CD ripping. Mono / stereo; multichannel явно отклоняется. Gapless зависит от delay / padding; сложные MP4 edit lists не поддерживаются. Seek читает от начала файла и на длинных эпизодах может быть медленным.
+- Радио: прямые потоки; **без HLS / DASH, DRM, страниц сайтов и автоматического reconnect**. ICY названия композиций не отображаются. На обрыв / read timeout приложение сообщает ошибку; станцию можно запустить снова.
+- RSS / Atom — UTF-8, до 4 MB, без DTD / внешних entities. Эпизод — до 512 MiB / 120 секунд. Нет каталога подкастов, фонового автообновления или удаления скачанного. Живые внешние сервисы требуют отдельной проверки с вашими подписками / ключами; автоматические HTTP-тесты используют loopback fixtures.
+- Auto-Organize — в пределах одного filesystem. CUE image / sheet организуйте вместе вручную или экспортируйте треки через конвертер. Undo отказывается перетирать появившийся файл или возвращать изменённое содержимое.
+- Device Sync работает с файловой папкой / смонтированным носителем. Обычный Android MTP на macOS не является mounted volume: подготовьте папку и перенесите её MTP-клиентом. Профили Pixel 7a / POCO F1 не транскодируют и не управляют телефоном напрямую. Лишние старые файлы не удаляются.
+- Конвертер одного трека хранит PCM в памяти. Крупная реальная коллекция ещё требует нагрузочного теста. Полной поведенческой копией MusicBee приложение не является.
 
-## Данные и проверка
+Импорт MusicBee читает .sde, поддерживаемые EQ-секции XML .ini, AutoEQ .txt, DSP .json, локальные M3U / M3U8 / PLS и CUE. Исходник не меняется. Бинарная .mbl не импортируется: экспортируйте M3U из MusicBee. Радио-плейлисты добавляйте в разделе Радио.
 
-Стандартные каталоги Tauri app data: ~/Library/Application Support/audio.lumen.player на macOS, %APPDATA%/audio.lumen.player на Windows. Здесь находятся library.db, cover-cache/, dsp.json, preferences.json, eq-profiles.json и явно созданная тестовая коллекция. LUMEN_DATA_DIR позволяет задать отдельный каталог для диагностики.
-
-[Отчёт проверки](docs/VALIDATION.md), [аудиоспецификация](docs/AUDIO_SPEC.md), [дизайн-система](DESIGN.md), [снимки](docs/screenshots/).
-
-Инженерные фикстуры лежат в crates/player-audio/tests/fixtures. scripts/create_test_fixtures.py создаёт их локально через FFmpeg. scripts/create_artwork.py генерирует оригинальные абстрактные обложки и иконку. Debug-only сценарий scripts/native_smoke.js проверяет собственные окна приложения при LUMEN_SMOKE_TEST=1; в release его команды запрещены.
-
-## Границы текущей ветки
-
-Shared CoreAudio проверен живым приложением. WASAPI Exclusive использует event-driven wasapi, integer/float negotiation и MMCSS Pro Audio; MSVC typecheck/Clippy не заменяет Windows hardware-прогон. CoreAudio Hog проверяет physical integer/float формат и владение после старта; на встроенном выходе наушников подтверждён Hog float32. Внутренний PCM float32: Direct не гарантирует сохранения исходного PCM32. Signal Path не показывает подтверждённый Bit-Perfect без цифрового loopback. ASIO, DSD/DoP, VST/Winamp bridge, CD и device sync отсутствуют.
-
-Поддерживаются mono/stereo; многоканальные файлы явно отклоняются. Gapless зависит от metadata delay/padding; поддержаны стандартные теги MP3/Opus и один unit-rate MP4 media edit. Сложные MP4 edit lists отклоняются, точный trim произвольного ADTS AAC не обещается. Смена устройства и seek перестраивают источник. Seek читает от начала трека и на длинных файлах может быть медленным. Крупная реальная коллекция ещё не проходила нагрузочный тест. Остаток — в [матрице паритета](PARITY_MATRIX.md).
-
-Проект написан независимо по публичным аудиопринципам и текстовым отчётам musicbee-research: MUSICBEE_AUDIT.md, README, evidence/INVENTORY.md и provenance.json прочитаны read-only. DLL, C#, vendor/decompiled и чужие ассеты не использовались. Лицензия исходного кода — MIT; зависимости имеют собственные открытые лицензии.
+[Аудиоспецификация](docs/AUDIO_SPEC.md) · [Проверки аудио](docs/AUDIO_VALIDATION.md) · [10 бета-исправлений](docs/BETA_VALIDATION.md) · [Дизайн](DESIGN.md). Инженерные фикстуры — собственные тихие сигналы; чужие записи и бинарники MusicBee не используются. Код — MIT; зависимости и AutoEq-пресет имеют собственные лицензии.

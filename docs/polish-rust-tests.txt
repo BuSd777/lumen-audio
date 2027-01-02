@@ -1,0 +1,180 @@
+   Compiling player-library v0.2.0 (/Users/ila/Dev/liquid-player/crates/player-library)
+   Compiling player-audio v0.2.0 (/Users/ila/Dev/liquid-player/crates/player-audio)
+   Compiling lumen-audio v0.2.0 (/Users/ila/Dev/liquid-player/src-tauri)
+    Finished `test` profile [unoptimized] target(s) in 14.38s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/main.rs (target/debug/build/lumen-audio/aaef19685e99a6f6/out/lumen_audio-aaef19685e99a6f6)
+
+running 9 tests
+test mini::tests::rapid_open_close_failure_and_reopen_do_not_deadlock ... ok
+test mini::tests::mini_window_and_webview_start_transparent_without_native_frame_or_shadow ... ok
+test session::tests::no_startup_and_missing_library_never_start_audio ... ok
+test app_paths::tests::installed_and_explicit_data_are_supported ... ok
+test asio::tests::flexasio_diagnostics_only_expose_known_audio_fields ... ok
+test remote::tests::auth_origin_and_request_bounds ... ok
+test app_paths::tests::markers_name_env_and_override_never_touch_appdata ... ok
+test typography::tests::imported_fonts_survive_source_removal_and_reject_paths_and_fake_fonts ... ok
+test session::tests::resume_and_restore_preserve_duplicates_and_bound_positions ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/build/player-audio/95e3f457f8010081/out/player_audio-95e3f457f8010081)
+
+running 33 tests
+test dsp::tests::replay_gain_modes_and_peak ... ok
+test dsp::tests::limiter_is_transparent_below_knee_and_bounded ... ok
+test dsp::tests::eq_response_both_layouts ... ok
+test dsp::tests::replaygain_missing_peak_invalid_tags_preamp_and_clipping ... ok
+test dsp::tests::crossfade_replaygain_is_per_source_and_balance_attenuates_only_one_channel ... ok
+test engine::tests::device_overload_is_counted_while_fatal_device_error_stops_playback ... ok
+test engine::tests::direct_renderer_requires_transparent_dsp_and_matching_exclusive_rate ... ok
+test engine::tests::crossfade_handles_tracks_shorter_than_requested_fade_without_dropping_tail ... ok
+test engine::tests::adjacent_files_use_one_continuous_timeline ... ok
+test engine::tests::stale_callback_cannot_discard_future_seek_frames ... ok
+test dsp::tests::gain_change_is_smoothed ... ok
+test engine::tests::direct_source_stops_before_a_native_rate_or_precision_boundary ... ok
+test dsp::tests::changing_topology_and_geometry_keeps_signal_continuous ... ok
+test engine::tests::crossfade_has_exact_overlap_endpoints_and_no_coherent_gain_step ... ok
+test engine::tests::cue_image_boundaries_are_sample_exact_without_decoder_reset ... ok
+test engine::tests::zero_crossfade_preserves_gapless_pcm_and_markers ... ok
+test network::tests::icy_blocks_are_removed_and_eof_stays_eof ... ok
+test output::tests::native_integer_precision_precedes_float_and_direct_refuses_downgrades ... ok
+test output::tests::integer_pcm_roundtrips_all_16_bit_values_and_24_bit_boundaries ... ok
+test output::tests::one_click_bypass_preserves_filter_curves_and_clears_every_transform ... ok
+test resample::tests::bypass_is_bit_exact ... ok
+test engine::tests::trimmed_position_keeps_source_time_including_seek ... ok
+test signal::tests::every_processing_stage_blocks_direct_and_exclusive_is_not_a_certificate ... ok
+test signal::tests::wasapi_active_requires_native_integer_precision_and_transparent_actual_output ... ok
+test spectrum::tests::fft_finds_test_tone ... ok
+test network::tests::http_native_decoder_reads_only_a_loopback_test_signal ... ok
+test transform::tests::trimmer_retains_internal_silence_across_packets ... ok
+test transform::tests::tempo_lengths_pitch_and_stereo_alignment ... ok
+test dsp::tests::independent_parametric_cascade_and_bypass ... ok
+test resample::tests::src_exact_length_and_preserved_boundary ... ok
+test network::tests::backpressure_does_not_block_http_reactor_or_truncate_a_large_source ... ok
+test loudness::tests::mono_calibration_and_intersample_true_peak ... ok
+test loudness::tests::reference_sine_gain_album_gating_and_silence ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running tests/decoding.rs (target/debug/build/player-audio/622e611db1f38654/out/decoding-622e611db1f38654)
+
+running 2 tests
+test wav_flac_are_sample_identical ... ok
+test compressed_formats_decode_finite_pcm_and_trim_delay ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/formats.rs (target/debug/build/player-audio/bddd1414f1fa74e2/out/formats-bddd1414f1fa74e2)
+
+running 2 tests
+test truncated_flac_is_not_treated_as_a_clean_end ... ok
+test alac_aiff_wavpack_and_native_encoders_interoperate_with_local_reference ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+
+     Running unittests examples/audio_acceptance.rs (target/debug/build/player-audio/9d28876e96550173/out/audio_acceptance-9d28876e96550173)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/audio_probe.rs (target/debug/build/player-audio/ccecfa026d7c0fc5/out/audio_probe-ccecfa026d7c0fc5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/decode_probe.rs (target/debug/build/player-audio/613b302af753f295/out/decode_probe-613b302af753f295)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/parity_probe.rs (target/debug/build/player-audio/0931a8e7a024ab25/out/parity_probe-0931a8e7a024ab25)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/throughput_probe.rs (target/debug/build/player-audio/87d71ab4c53151c7/out/throughput_probe-87d71ab4c53151c7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests examples/transport_probe.rs (target/debug/build/player-audio/130493a0c67a2b6f/out/transport_probe-130493a0c67a2b6f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/player-library/a359c75a9143dd13/out/player_library-a359c75a9143dd13)
+
+running 14 tests
+test import::tests::xml_entities_rejected ... ok
+test lrclib::tests::wrong_record_and_duration_are_rejected ... ok
+test lyrics::tests::enhanced_lrc_keeps_word_timing_offset_and_plain_text ... ok
+test lyrics::tests::multiple_stamps_offset_and_seek ... ok
+test import::tests::sde_import_and_bounds ... ok
+test scrobble::tests::scrobble_threshold_uses_listened_time ... ok
+test cue::tests::legacy_encodings ... ok
+test cue::tests::metadata_gaps_multi_file_and_strict_positions ... ok
+test palette::tests::saturated_green_is_kept_when_it_is_the_cover ... ok
+test scrobble::tests::service_http_payloads_and_acknowledgements_use_only_loopback ... ok
+test lrclib::tests::offline_http_mock_checks_query_fallback_and_identity ... ok
+test palette::tests::vivid_region_wins_over_gray_black_and_muddy_green ... ok
+test scrobble::tests::per_service_ack_survives_restart_and_retry ... ok
+test tests::sqlite_index_rescan_search_favorites_playlist ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/audio_tools.rs (target/debug/build/player-library/a1195fe80fd57dbc/out/audio_tools-a1195fe80fd57dbc)
+
+running 8 tests
+test autoeq_all_five_shapes_roundtrip_and_invalid_input ... ok
+test replaygain_overwrite_clears_stale_silent_gain ... ok
+test converter_applies_gain_and_dsp_independently_of_device_volume ... ok
+test converter_rejects_stale_sources_collisions_traversal_and_cancel ... ok
+test cue_virtual_metadata_scan_removal_and_queue_regions ... ok
+test replaygain_preview_write_refusal_stale_plan_and_lossless_undo ... ok
+test optional_local_mp3_aac_encoding_uses_explicit_executable ... ok
+test native_converter_four_formats_tags_artwork_queue_and_no_clobber ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+     Running tests/lyrics_formats.rs (target/debug/build/player-library/1685112dda1735af/out/lyrics_formats-1685112dda1735af)
+
+running 2 tests
+test sylt_milliseconds_and_mpeg_frames_are_read_from_real_tags ... ok
+test embedded_uslt_vorbis_lyrics_syncedlyrics_and_mp4_without_index_cache ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/parity.rs (target/debug/build/player-library/29d538e5f8fba1d5/out/parity-29d538e5f8fba1d5)
+
+running 9 tests
+test autoeq_filter_parser_preserves_geometry_and_refuses_unsupported_filters ... ok
+test sylt_and_uslt_and_sidecar_priority ... ok
+test rule_depth_and_types_are_bounded ... ok
+test organization_rolls_back_audio_and_lrc_when_sqlite_commit_fails ... ok
+test playlist_roundtrip_bom_order_duplicates_pls_and_rejection ... ok
+test template_preview_moves_preserve_playlist_and_reject_collisions ... ok
+test nested_rules_statistics_migration_and_injection ... ok
+test batch_tags_preserve_pcm_originals_ids_and_stats ... ok
+test native_watch_create_rename_edit_remove ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+     Running tests/services.rs (target/debug/build/player-library/0b33d4bfc9c6e482/out/services-0b33d4bfc9c6e482)
+
+running 6 tests
+test radio_playlists_validate_urls_preserve_pls_order_and_reject_hls ... ok
+test podcast_rss_atom_refresh_bookmarks_and_offline_persistence ... ok
+test application_state_is_atomic_private_and_corruption_is_preserved ... ok
+test duplicates_report_exact_bytes_and_metadata_across_duration_rounding_boundaries ... ok
+test journal_undo_preserves_ids_playlists_sidecars_and_refuses_changed_content ... ok
+test device_sync_preview_apply_idempotence_ownership_and_stale_sources ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s

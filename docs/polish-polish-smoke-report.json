@@ -1,0 +1,188 @@
+{
+  "checks": [
+    {
+      "label": "Windows UI has no Mac shortcut badge",
+      "ok": true
+    },
+    {
+      "label": "Ctrl+K focuses search",
+      "ok": true
+    },
+    {
+      "label": "1240: lumen centered over sidebar",
+      "ok": true
+    },
+    {
+      "label": "1240: search aligned with content",
+      "ok": true
+    },
+    {
+      "label": "1240: scrollbar starts at first cover below fixed header",
+      "ok": true
+    },
+    {
+      "label": "1240: covers have right breathing room",
+      "ok": true
+    },
+    {
+      "label": "Album grid really overflows",
+      "ok": true
+    },
+    {
+      "label": "Library title, add button and collection label stay fixed while albums scroll",
+      "ok": true
+    },
+    {
+      "label": "860: lumen centered over sidebar",
+      "ok": true
+    },
+    {
+      "label": "860: search aligned with content",
+      "ok": true
+    },
+    {
+      "label": "860: scrollbar starts at first cover below fixed header",
+      "ok": true
+    },
+    {
+      "label": "860: covers have right breathing room",
+      "ok": true
+    },
+    {
+      "label": "860: settings navigation is vertical and left of content",
+      "ok": true
+    },
+    {
+      "label": "Settings instantly selects appearance",
+      "ok": true
+    },
+    {
+      "label": "Settings instantly selects connections",
+      "ok": true
+    },
+    {
+      "label": "Settings instantly selects audio",
+      "ok": true
+    },
+    {
+      "label": "1240: settings navigation is vertical and left of content",
+      "ok": true
+    },
+    {
+      "label": "ASIO diagnostics state the available output honestly",
+      "ok": true
+    },
+    {
+      "label": "Custom preset persists and restores real DSP settings",
+      "ok": true
+    },
+    {
+      "label": "Deleting a custom profile preserves bundled presets",
+      "ok": true
+    },
+    {
+      "label": "Mini root surfaces are fully transparent",
+      "ok": true
+    },
+    {
+      "label": "Mini clips ambient to capsule and leaves all corners outside",
+      "ok": true
+    },
+    {
+      "label": "Mini opens restores and reopens",
+      "ok": true
+    },
+    {
+      "label": "Zero underruns across UI and Mini transitions",
+      "ok": true
+    },
+    {
+      "label": "No WebView errors",
+      "ok": true
+    }
+  ],
+  "error": null,
+  "errors": [],
+  "metrics": [
+    {
+      "brand_delta": 0,
+      "cover_top": 300.9375,
+      "header_bottom": 276.9375,
+      "label": "1240",
+      "right_gap": 29,
+      "scroll_top": 300.9375,
+      "search_delta": 0,
+      "width": 1240
+    },
+    {
+      "brand_delta": 0,
+      "cover_top": 279.9375,
+      "header_bottom": 255.9375,
+      "label": "860",
+      "right_gap": 25,
+      "scroll_top": 279.9375,
+      "search_delta": 0,
+      "width": 860
+    }
+  ],
+  "mini": {
+    "main_visible": true,
+    "mini_visible": false,
+    "ready": false,
+    "styles": {
+      "ambient_inside": true,
+      "body": {
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "0px",
+        "overflow": "hidden",
+        "shadow": "none"
+      },
+      "capsule": {
+        "background": "rgba(16, 26, 34, 0.9)",
+        "border": "0px",
+        "overflow": "hidden",
+        "shadow": "rgba(255, 255, 255, 0.3) 0px 1px 0px 0px inset"
+      },
+      "html": {
+        "background": "rgba(0, 0, 0, 0)",
+        "border": "0px",
+        "overflow": "hidden",
+        "shadow": "none"
+      },
+      "outside": true,
+      "rect": {
+        "height": 98,
+        "width": 446,
+        "x": 7,
+        "y": 7
+      }
+    }
+  },
+  "stage": "polish-custom-preset",
+  "status": {
+    "backend": "CoreAudio · Shared",
+    "buffer_underruns": 0,
+    "buffering": false,
+    "device": "Динамики MacBook Pro",
+    "device_underruns": 0,
+    "direct_active": false,
+    "error": null,
+    "exclusive": false,
+    "external_decoder": false,
+    "index": 0,
+    "output_bit_depth": 32,
+    "output_format": "2 ch · F32",
+    "output_notice": null,
+    "playing": false,
+    "position": 1.3467573696145123,
+    "rendered_frames": 59392,
+    "sample_rate": 44100,
+    "source_rate": 44100,
+    "stream_opens": 1,
+    "underruns": 0,
+    "vu_peak": [
+      0.011609989,
+      0.011609989
+    ]
+  }
+}

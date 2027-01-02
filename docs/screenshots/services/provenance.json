@@ -1,0 +1,101 @@
+{
+  "captured_on": "2027-01-02",
+  "capture_method": "Native Tauri WKWebView snapshot via python3 scripts/run_native_smoke.py services",
+  "platform": "macOS aarch64, Retina 2x; 1240x820 and 860x640 CSS pixels",
+  "source_run": ".runtime/services-smoke-1798826113755520000",
+  "report": "../../services-smoke-report.json",
+  "content": "Authored quiet synthetic test signals, local HTTP radio and RSS fixtures. No user credentials or recordings.",
+  "changes": "Original PNG pixels preserved exactly; embedded origin metadata added. Source/published byte hashes recorded separately.",
+  "captures": [
+    {
+      "file": "services-clear.png",
+      "pixel_size": [
+        1720,
+        1280
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-clear.png",
+      "source_sha256": "325fe1531a8cb58131e7d41e7d045c2783c970fe049c7dad7b1d89cced0bcdf2",
+      "sha256": "e2dc83af8db56127edcf1fc78fa200a561ddccb9f712fe11144f55922c078c01"
+    },
+    {
+      "file": "services-connections.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-connections.png",
+      "source_sha256": "bd47185c559b018e890784adc061b5cf10ddc633f4175bf1d6ec5633265ef480",
+      "sha256": "f881911afd3a129303e6f1b5ea5f73dc30214b14bb989de2f7bcd1643cfefcdf"
+    },
+    {
+      "file": "services-light.png",
+      "pixel_size": [
+        1720,
+        1280
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-light.png",
+      "source_sha256": "5cfb6369aacb38ec336c98f3d2e07c10c38a30b72868e628f8290071e9a2d9b4",
+      "sha256": "a0e7e0b7fe486041e7ab974781986fe2eb85a6866a9f686f66993c4fdf10704b"
+    },
+    {
+      "file": "services-long-name.png",
+      "pixel_size": [
+        1720,
+        1280
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-long-name.png",
+      "source_sha256": "ddbc8695301289106fe392ab4df5a32b02ec43558a88e81ab3f59f8ca27756a5",
+      "sha256": "d6771bc2c71885300249524afc7ccabfd62ddf0bc736a5959d8b67a1b6d412a6"
+    },
+    {
+      "file": "services-minimum.png",
+      "pixel_size": [
+        1720,
+        1280
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-minimum.png",
+      "source_sha256": "9fda6f5d0ff2377ac502cf7f36b4c9bcb959bb0d82a31c8ea8140244bf4310ee",
+      "sha256": "1d11d7b67cf999563ae6522faf18e17d34fb003d9e77034c572abd449d8c1ffe"
+    },
+    {
+      "file": "services-podcasts.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-podcasts.png",
+      "source_sha256": "e59dfa1a88217a87c11fee849cefd78ba5cf4573467dd1d3b27da2b1bf8c3b24",
+      "sha256": "a6537fd0599bd545bb4dda8b780a7aedfb2337b685944b174f0dd74fc1289798"
+    },
+    {
+      "file": "services-radio.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-radio.png",
+      "source_sha256": "9341285c76ede6eebc72282ce696a5431c0284836e8b554e7495e847fd7f3437",
+      "sha256": "3bb3bb0900e01214b8fcf2aece312852402923969f9dffed0a20329fa7c02a5c"
+    },
+    {
+      "file": "services-remote.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-remote.png",
+      "source_sha256": "faee9ddd540a0b303845d211ccb430cd6ff3b622352c42682e833c613bd119d8",
+      "sha256": "a920c0403cd01ed0d1aa935800af6f219bbc73537b6b17d69db409970735b3f5"
+    },
+    {
+      "file": "services-sync.png",
+      "pixel_size": [
+        2480,
+        1640
+      ],
+      "source": ".runtime/services-smoke-1798826113755520000/captures/services-sync.png",
+      "source_sha256": "bf4930cb931a6d4627f4d4988d5884032ec81010933516abb10ad10e9ae0ad30",
+      "sha256": "e402f535cb68f43609ef05258f6808ad5fd94872f486f36b9de4bb42fdf3cfdc"
+    }
+  ]
+}

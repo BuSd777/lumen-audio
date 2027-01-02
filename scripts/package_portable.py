@@ -24,7 +24,7 @@ def pe_machine(path):
         return struct.unpack('<H', source.read(2))[0]
 
 
-def package(executable, runtime, output, version='0.1.0'):
+def package(executable, runtime, output, version='0.2.0'):
     executable, runtime, output = map(Path, (executable, runtime, output))
     if pe_machine(executable) != 0x8664 or pe_machine(runtime / 'msedgewebview2.exe') != 0x8664:
         raise ValueError('Portable package requires x64 application and WebView2')
@@ -75,6 +75,6 @@ if __name__ == '__main__':
     parser.add_argument('--exe', required=True, type=Path)
     parser.add_argument('--webview2', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
-    parser.add_argument('--version', default='0.1.0')
+    parser.add_argument('--version', default='0.2.0')
     args = parser.parse_args()
     print(package(args.exe, args.webview2, args.output, args.version))

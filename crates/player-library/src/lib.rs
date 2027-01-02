@@ -1,11 +1,17 @@
 pub mod convert;
 pub mod cue;
+pub mod duplicates;
 pub mod import;
 pub mod loudness;
 pub mod lrclib;
 pub mod lyrics;
+pub mod online;
+pub mod organize;
 mod palette;
 pub mod rules;
+pub mod scrobble;
+pub mod storage;
+pub mod sync;
 pub mod tags;
 pub mod watch;
 
@@ -149,6 +155,7 @@ impl Library {
         ensure!(root.is_dir(), "Choose a music folder");
         let mut report = ScanReport::default();
         let mut seen = HashSet::new();
+        let pinned = self.pending_organize_ids()?;
         let tx = self.connection.transaction()?;
         let mut images = HashSet::new();
         for entry in WalkDir::new(&root)
@@ -197,7 +204,10 @@ impl Library {
                 .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<rusqlite::Result<_>>()?;
             for (id, path) in paths {
-                if Path::new(&path).starts_with(&root) && !seen.contains(&path) {
+                if Path::new(&path).starts_with(&root)
+                    && !seen.contains(&path)
+                    && !pinned.contains(&id)
+                {
                     tx.execute("DELETE FROM tracks WHERE id=?1", [id])?;
                     report.removed += 1;
                 }
@@ -455,7 +465,7 @@ fn parse_number(s: &str) -> Option<f32> {
         .ok()
         .filter(|v| v.is_finite())
 }
-fn read_track(path: &Path, cache: &Path) -> Result<Track> {
+pub fn read_track(path: &Path, cache: &Path) -> Result<Track> {
     let file = match lofty::read_from_path(path) {
         Ok(file) => file,
         Err(metadata_error) => {

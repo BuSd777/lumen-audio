@@ -1,0 +1,2 @@
+# Preserve the bundled fonts' upstream OFL texts verbatim.
+frontend/fonts/*-OFL.txt whitespace=-blank-at-eol

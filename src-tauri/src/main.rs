@@ -1,14 +1,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app_paths;
+mod asio;
 mod audio_tools;
 mod demo;
 mod diagnostics;
 mod mini;
 mod parity;
+mod remote;
+mod services;
 mod session;
 mod shortcuts;
 mod smoke;
+mod typography;
 #[cfg(target_os = "windows")]
 mod windows;
 use anyhow::{Context, Result, ensure};
@@ -170,6 +174,7 @@ fn set_queue_inner(
     playing: bool,
 ) -> Result<()> {
     let state = app.state::<AppState>();
+    services::checkpoint(&state, &app.state::<services::Services>())?;
     let tracks = state.library.lock().unwrap().tracks("")?;
     let queue: Vec<Track> = ids
         .iter()
@@ -246,6 +251,9 @@ fn seek(position: f64, state: State<AppState>) -> CommandResult<()> {
     let status = state.engine.status();
     let queue = state.queue.lock().unwrap();
     let track = queue.get(status.index).ok_or("Очередь пуста")?;
+    if track.duration <= 0. {
+        return Err("Прямой эфир не поддерживает перемотку".into());
+    }
     if !position.is_finite() {
         return Err("Invalid seek".into());
     }
@@ -381,6 +389,21 @@ async fn import_file(app: tauri::AppHandle) -> CommandResult<Option<String>> {
     .map_err(error)?
 }
 fn apply_backdrop(window: &tauri::WebviewWindow) -> String {
+    // Native full-window backdrops fill the transparent margin outside the CSS
+    // capsule. In particular, Acrylic/Mica and a DWM shadow restore a white
+    // rectangular surface on Windows. Mini paints only its clipped CSS glass.
+    if window.label() == "mini" {
+        #[cfg(target_os = "windows")]
+        {
+            let _ = window.set_shadow(false);
+            if let Ok(hwnd) = window.hwnd()
+                && let Err(result) = windows::transparent_mini_frame(hwnd.0)
+            {
+                log::warn!("Mini DWM attributes unavailable: HRESULT {result:#010x}");
+            }
+        }
+        return "CSS Glass · transparent Mini".into();
+    }
     #[cfg(target_os = "macos")]
     {
         use window_vibrancy::{
@@ -408,7 +431,7 @@ fn apply_backdrop(window: &tauri::WebviewWindow) -> String {
     }
     #[cfg(target_os = "windows")]
     {
-        // Keep the main window's native caption controls and the mini player's own style.
+        // The main window keeps its native caption controls and backdrop.
         let _ = window.set_shadow(true);
         if let Ok(hwnd) = window.hwnd()
             && let Err(result) = windows::round_corners(hwnd.0)
@@ -539,11 +562,24 @@ fn main() {
         .plugin(shortcuts::plugin())
         .on_page_load(|webview, payload| {
             if cfg!(debug_assertions)
+                && std::env::var_os("LUMEN_POLISH_SMOKE").is_some()
+                && webview.label() == "mini"
+                && payload.event() == tauri::webview::PageLoadEvent::Finished
+            {
+                let _ = webview.eval(include_str!("../../scripts/mini_style_probe.js"));
+            }
+            if cfg!(debug_assertions)
                 && std::env::var_os("LUMEN_SMOKE_TEST").is_some()
                 && webview.label() == "main"
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
             {
-                let script = if std::env::var_os("LUMEN_BETA_SMOKE").is_some() {
+                let script = if std::env::var_os("LUMEN_VISUAL_SMOKE").is_some() {
+                    include_str!("../../scripts/visual_native_smoke.js")
+                } else if std::env::var_os("LUMEN_POLISH_SMOKE").is_some() {
+                    include_str!("../../scripts/polish_native_smoke.js")
+                } else if std::env::var_os("LUMEN_SERVICES_SMOKE").is_some() {
+                    include_str!("../../scripts/services_native_smoke.js")
+                } else if std::env::var_os("LUMEN_BETA_SMOKE").is_some() {
                     include_str!("../../scripts/beta_native_smoke.js")
                 } else if std::env::var_os("LUMEN_AUDIO_SMOKE").is_some() {
                     include_str!("../../scripts/audio_native_smoke.js")
@@ -554,7 +590,30 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            services::online_library,
+            services::radio_add,
+            services::radio_import,
+            services::radio_favorite,
+            services::online_remove,
+            services::online_play,
+            services::podcast_subscribe,
+            services::podcast_refresh,
+            services::connections_status,
+            services::scrobble_configure,
+            services::scrobble_forget,
+            services::scrobble_retry,
+            services::duplicate_report,
+            services::organize_history,
+            services::organize_undo,
+            services::device_sync_preview,
+            services::device_sync_apply,
+            remote::remote_configure,
+            remote::remote_token,
+            remote::remote_rotate_token,
             audio_tools::signal_path,
+            audio_tools::enable_bit_perfect,
+            audio_tools::export_eq_profile,
+            asio::asio_diagnostics,
             audio_tools::choose_ffmpeg,
             audio_tools::convert_preview,
             audio_tools::convert_start,
@@ -575,7 +634,14 @@ fn main() {
             smoke::smoke_audio_fixture,
             smoke::smoke_autoeq,
             smoke::smoke_beta_fixture,
+            smoke::smoke_polish_fixture,
+            smoke::smoke_services_fixture,
+            smoke::smoke_remote_probe,
             smoke::smoke_mini_status,
+            smoke::smoke_mini_styles,
+            typography::font_list,
+            typography::font_data,
+            typography::font_import,
             bootstrap,
             get_status,
             search_tracks,
@@ -623,7 +689,10 @@ fn main() {
             let data = paths.data;
             diagnostics::init(&data)?;
             log::info!("Starting Lumen; portable={}", paths.portable);
-            let builder = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?;
+            let builder = WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .incognito(
+                    cfg!(debug_assertions) && std::env::var_os("LUMEN_SMOKE_TEST").is_some(),
+                );
             #[cfg(target_os = "windows")]
             let builder = builder.data_directory(data.join("webview"));
             let window = builder.build()?;
@@ -644,6 +713,7 @@ fn main() {
             player_audio::decoder::set_external_decoder(preferences.external_decoder.clone())?;
             engine.set_device(preferences.output_device.clone())?;
             let effect = apply_backdrop(&window);
+            app.manage(services::Services::open(&data)?);
             app.manage(AppState {
                 library: Mutex::new(library),
                 engine,
@@ -666,6 +736,7 @@ fn main() {
             if let Err(e) = session::restore(app.handle()) {
                 log::warn!("Session restore: {e}");
             }
+            services::start(app.handle().clone());
             start_events(app.handle().clone());
             Ok(())
         })
@@ -677,7 +748,10 @@ fn main() {
             if let Err(e) = session::save(&state) {
                 log::warn!("Session save on exit: {e}");
             }
+            let services = handle.state::<services::Services>();
+            let _ = services::checkpoint(&state, &services);
             state.running.store(false, Ordering::Relaxed);
+            services.remote.stop();
             state.engine.shutdown();
         }
     });

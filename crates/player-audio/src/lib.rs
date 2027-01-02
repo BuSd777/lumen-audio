@@ -10,3 +10,5 @@ pub mod resample;
 pub mod signal;
 pub mod spectrum;
 pub mod transform;
+
+mod network;

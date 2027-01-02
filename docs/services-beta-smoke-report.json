@@ -1,0 +1,109 @@
+{
+  "checks": [
+    {
+      "label": "Header has only useful actions",
+      "ok": true
+    },
+    {
+      "label": "Opening cover reveals tracks without starting playback",
+      "ok": true
+    },
+    {
+      "label": "Album shows complete ordered numbered list",
+      "ok": true
+    },
+    {
+      "label": "Play album queues its complete track order",
+      "ok": true
+    },
+    {
+      "label": "Artist reveals albums",
+      "ok": true
+    },
+    {
+      "label": "Artist album reveals complete tracks",
+      "ok": true
+    },
+    {
+      "label": "Audio device buffer startup settings exist",
+      "ok": true
+    },
+    {
+      "label": "Context panel queue stays alongside library",
+      "ok": true
+    },
+    {
+      "label": "Clicking lyric seeks real native decoder",
+      "ok": true
+    },
+    {
+      "label": "Both lyric panels automatically scroll the final active line fully into view",
+      "ok": true
+    },
+    {
+      "label": "Now Playing and context lyrics highlight the same audible position",
+      "ok": true
+    },
+    {
+      "label": "Main visible before mini",
+      "ok": true
+    },
+    {
+      "label": "Mini survives create, restore, native close and reopen without blocking IPC",
+      "ok": true
+    },
+    {
+      "label": "Library and optional right panel do not overlap at minimum size",
+      "ok": true
+    },
+    {
+      "label": "Player bar fits minimum size",
+      "ok": true
+    },
+    {
+      "label": "Lyrics re-center after minimum-window resize",
+      "ok": true
+    },
+    {
+      "label": "Zero underruns across album lyrics settings mini and layouts",
+      "ok": true
+    },
+    {
+      "label": "No WebView errors",
+      "ok": true
+    }
+  ],
+  "error": null,
+  "errors": [],
+  "mini": {
+    "main_visible": true,
+    "mini_visible": false,
+    "ready": false
+  },
+  "stage": "beta-minimum",
+  "status": {
+    "backend": "CoreAudio · Shared",
+    "buffer_underruns": 0,
+    "buffering": false,
+    "device": "Динамики MacBook Pro",
+    "device_underruns": 0,
+    "direct_active": false,
+    "error": null,
+    "exclusive": false,
+    "external_decoder": false,
+    "index": 0,
+    "output_format": "2 ch · F32",
+    "output_notice": null,
+    "playing": false,
+    "position": 17.370666666666665,
+    "rendered_frames": 814080,
+    "sample_rate": 48000,
+    "source_rate": 44100,
+    "stream_opens": 1,
+    "underruns": 0,
+    "vu_peak": [
+      0.011656144,
+      0.011656144
+    ]
+  }
+}

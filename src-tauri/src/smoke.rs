@@ -8,6 +8,51 @@ fn require_smoke() -> CommandResult<()> {
     }
 }
 #[tauri::command]
+pub fn smoke_polish_fixture(app: tauri::AppHandle) -> CommandResult<serde_json::Value> {
+    require_smoke()?;
+    use lofty::{
+        file::TaggedFileExt,
+        prelude::{Accessor, TagExt},
+    };
+    let state = app.state::<AppState>();
+    let track = state
+        .library
+        .lock()
+        .unwrap()
+        .tracks("")
+        .map_err(error)?
+        .into_iter()
+        .find(|t| t.album == "Afterlight")
+        .ok_or("Load demo first")?;
+    let root = state.data.join("polish-fixture");
+    std::fs::create_dir_all(&root).map_err(error)?;
+    for number in 2..=16 {
+        let path = root.join(format!("Reference {number:02}.wav"));
+        std::fs::copy(&track.path, &path).map_err(error)?;
+        let file = lofty::read_from_path(&path).map_err(error)?;
+        let mut tag = file.primary_tag().ok_or("No fixture tag")?.clone();
+        tag.set_track(number);
+        tag.set_title(format!("Reference {number:02} · quiet test"));
+        tag.save_to_path(&path, lofty::config::WriteOptions::default())
+            .map_err(error)?;
+        std::fs::write(path.with_extension("lrc"),"[00:00.00]<00:00.00>Тестовый <00:00.80>сигнал\n[00:05.00]<00:05.00>Мягкий <00:05.80>свет <00:06.40>обложки\n[00:10.00]Текст следует за воспроизведением\n[00:20.00]Создан локально · без музыкальных записей\n").map_err(error)?;
+    }
+    let report = state.library.lock().unwrap().scan(&root).map_err(error)?;
+    if !report.errors.is_empty() {
+        return Err(report.errors.join("\n"));
+    }
+    let source = state.data.join("Test imported.ttf");
+    std::fs::write(
+        &source,
+        include_bytes!("../../frontend/fonts/NunitoSans.ttf"),
+    )
+    .map_err(error)?;
+    let font = crate::typography::import(&state.data, &source).map_err(error)?;
+    std::fs::remove_file(source).map_err(error)?;
+    let _ = app.emit("library-changed", ());
+    Ok(serde_json::json!({"font":font}))
+}
+#[tauri::command]
 pub fn smoke_beta_fixture(app: tauri::AppHandle) -> CommandResult<()> {
     require_smoke()?;
     use lofty::{
@@ -47,8 +92,23 @@ pub fn smoke_beta_fixture(app: tauri::AppHandle) -> CommandResult<()> {
 pub fn smoke_mini_status(app: tauri::AppHandle) -> CommandResult<serde_json::Value> {
     require_smoke()?;
     Ok(
-        serde_json::json!({"ready":crate::mini::is_ready(&app),"main_visible":app.get_webview_window("main").is_some_and(|w|w.is_visible().unwrap_or(false)),"mini_visible":app.get_webview_window("mini").is_some_and(|w|w.is_visible().unwrap_or(false))}),
+        serde_json::json!({"ready":crate::mini::is_ready(&app),"main_visible":app.get_webview_window("main").is_some_and(|w|w.is_visible().unwrap_or(false)),"mini_visible":app.get_webview_window("mini").is_some_and(|w|w.is_visible().unwrap_or(false)),"styles":std::fs::read(app.state::<AppState>().data.join("mini-styles.json")).ok().and_then(|b|serde_json::from_slice::<serde_json::Value>(&b).ok())}),
     )
+}
+#[tauri::command]
+pub fn smoke_mini_styles(
+    styles: serde_json::Value,
+    window: tauri::WebviewWindow,
+) -> CommandResult<()> {
+    require_smoke()?;
+    if window.label() != "mini" {
+        return Err("Mini probe requires Mini window".into());
+    }
+    std::fs::write(
+        window.state::<AppState>().data.join("mini-styles.json"),
+        serde_json::to_vec_pretty(&styles).map_err(error)?,
+    )
+    .map_err(error)
 }
 #[tauri::command]
 pub fn smoke_audio_fixture(app: tauri::AppHandle) -> CommandResult<serde_json::Value> {
@@ -239,4 +299,138 @@ pub async fn smoke_window_number(window: tauri::WebviewWindow) -> CommandResult<
         let _ = window;
         Err("macOS window number only".into())
     }
+}
+
+/// An in-process HTTP fixture serves only the app's explicit synthetic demo.
+#[tauri::command]
+pub fn smoke_services_fixture(app: tauri::AppHandle) -> CommandResult<serde_json::Value> {
+    require_smoke()?;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+    };
+    let state = app.state::<AppState>();
+    let track = state
+        .library
+        .lock()
+        .unwrap()
+        .tracks("")
+        .map_err(error)?
+        .into_iter()
+        .find(|t| t.artist == "Lumen Test Signals")
+        .ok_or("Load synthetic demo first")?;
+    let _ = track;
+    let fixture = state.data.join("http-test-signal.wav");
+    let mut writer = hound::WavWriter::create(
+        &fixture,
+        hound::WavSpec {
+            channels: 1,
+            sample_rate: 48000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        },
+    )
+    .map_err(error)?;
+    for i in 0..48000 * 30 {
+        writer
+            .write_sample(((i as f32 * 0.04).sin() * 100.) as i16)
+            .map_err(error)?;
+    }
+    writer.finalize().map_err(error)?;
+    let bytes = std::fs::read(fixture).map_err(error)?;
+    let listener = TcpListener::bind("127.0.0.1:0").map_err(error)?;
+    listener.set_nonblocking(true).map_err(error)?;
+    let address = format!(
+        "http://127.0.0.1:{}",
+        listener.local_addr().map_err(error)?.port()
+    );
+    let server_address = address.clone();
+    let running = state.running.clone();
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(90);
+        while running.load(Ordering::Relaxed) && Instant::now() < deadline {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let bytes = bytes.clone();
+                    let server_address = server_address.clone();
+                    std::thread::spawn(move || {
+                        let _ = stream.set_nonblocking(false);
+                        let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+                        let _ = stream.set_write_timeout(Some(Duration::from_secs(8)));
+                        let mut request = vec![];
+                        while request.len() < 8192 && !request.windows(4).any(|s| s == b"\r\n\r\n")
+                        {
+                            let mut buffer = [0u8; 1024];
+                            let n = stream.read(&mut buffer).unwrap_or(0);
+                            if n == 0 {
+                                return;
+                            }
+                            request.extend_from_slice(&buffer[..n]);
+                        }
+                        let request = String::from_utf8_lossy(&request);
+                        let path = request
+                            .lines()
+                            .next()
+                            .and_then(|s| s.split_whitespace().nth(1))
+                            .unwrap_or("");
+                        let (mime, payload) = match path {
+                        "/radio.m3u" => ("audio/x-mpegurl", format!("#EXTM3U\n#EXTINF:-1,Синтетический радиоэфир\n{server_address}/stream.wav\n").into_bytes()),
+                        "/rss" => ("application/rss+xml", format!("<rss><channel><title>Синтетический подкаст</title><item><guid>test-one</guid><title>Тихий тестовый эпизод</title><enclosure url='{server_address}/episode.wav' type='audio/wav'/></item></channel></rss>").into_bytes()),
+                        _ => ("audio/wav", bytes.clone()),
+                    };
+                        let _ = write!(
+                            stream,
+                            "HTTP/1.1 200 OK\r\nContent-Type: {mime}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            payload.len()
+                        );
+                        let _ = stream.write_all(&payload);
+                    });
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(25))
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    Ok(serde_json::json!({"address":address}))
+}
+#[tauri::command]
+pub fn smoke_remote_probe(app: tauri::AppHandle) -> CommandResult<serde_json::Value> {
+    require_smoke()?;
+    use std::{
+        io::{Read, Write},
+        net::TcpStream,
+    };
+    let services = app.state::<services::Services>();
+    let settings = services.remote.status().settings;
+    if !settings.enabled || settings.lan {
+        return Err("Smoke remote must be loopback only".into());
+    }
+    let token = remote::remote_token(app.state::<services::Services>());
+    let request = |auth: bool, method: &str, path: &str, body: &str| -> CommandResult<String> {
+        let mut stream = TcpStream::connect(("127.0.0.1", settings.port)).map_err(error)?;
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .map_err(error)?;
+        stream
+            .set_write_timeout(Some(Duration::from_secs(3)))
+            .map_err(error)?;
+        let header = if auth {
+            format!("Authorization: Bearer {token}\r\n")
+        } else {
+            String::new()
+        };
+        write!(stream, "{method} {path} HTTP/1.1\r\nHost: localhost\r\n{header}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).map_err(error)?;
+        let mut response = String::new();
+        stream.read_to_string(&mut response).map_err(error)?;
+        Ok(response)
+    };
+    let unauthenticated = request(false, "GET", "/v1/status", "")?;
+    let authorized = request(true, "GET", "/v1/status", "")?;
+    let queue = request(true, "GET", "/v1/queue", "")?;
+    let control = request(true, "POST", "/v1/transport", r#"{"action":"pause"}"#)?;
+    Ok(
+        serde_json::json!({"unauthorized_rejected":unauthenticated.starts_with("HTTP/1.1 401"),"authorized":authorized.starts_with("HTTP/1.1 200"),"no_secrets_or_paths":!authorized.contains(&token)&&!queue.contains(&token)&&!queue.contains("path")&&!queue.contains("downloaded"),"control":control.starts_with("HTTP/1.1 200")}),
+    )
 }

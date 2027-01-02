@@ -1,8 +1,8 @@
 # Паритет с MusicBee 3.7.9849
 
-Дата среза: **1 января 2027**, Asia/Tomsk. Ветка `feat/musicbee-parity` создана от `main` (`aeef922`, стабильный 0.1.0). Это развитие независимого Rust + Tauri плеера под MIT. Релиз 0.1.0 на `main` не изменён.
+Дата среза: **2 января 2027**, Asia/Tomsk. Ветка `feat/musicbee-parity` создана от `main` (`aeef922`, стабильный 0.1.0). Это развитие независимого Rust + Tauri плеера под MIT. Релиз 0.1.0 на `main` не изменён.
 
-**Функциональная готовность по этой матрице: 52.2% (47/90 баллов); Волна 2: 50.6% (45.5/90, 018b85a); вход аудиоэтапа: 44.4% (40/90, 92ea765); до ветки: 23.9% (21.5/90).**
+**Функциональная готовность по этой матрице: 57.8% (52/90 баллов); бета: 52.2% (47/90, e021abc); Волна 2: 50.6% (45.5/90, 018b85a); вход аудиоэтапа: 44.4% (40/90, 92ea765).**
 
 Это оценка **охвата функций**, а не процент восстановленного исходного кода, качества звука или доказанного совпадения с MusicBee. PCM, UI и драйверы MusicBee в этой работе не запускались и не сравнивались A/B. Утверждение «всё 1-в-1» было бы неверным. Волна 1 существенно реализована, но её приёмка остаётся частичной: нет измеренного профиля realme Buds Air 8 Pro, сертификации bit-perfect и аппаратного Windows-прогона.
 
@@ -22,7 +22,7 @@
 Пересчитать числа можно из этого файла без сети:
 
 ```sh
-cd /Users/ila/Dev/liquid-player && python3 - <<'PY'
+python3 - <<'PY'
 import re
 from pathlib import Path
 rows = re.findall(r'^\| ([A-H]\d{2}) \|.*?\| (0(?:\.5)?|1) \| (0(?:\.5)?|1) \|', Path('PARITY_MATRIX.md').read_text(), re.M)
@@ -34,7 +34,7 @@ PY
 
 ## Проверка базы текущего аудиоэтапа
 
-Вход: /Users/ila/Dev/liquid-player, чистая feat/musicbee-parity, HEAD 92ea765; последние пять коммитов проверены. Запрошенного PARITY_MATRIX.md в этом коммите не было: протокол находился в MUSICBEE_PARITY.md. Здесь сохранены те же **90 строк и веса**; прежнее имя ведёт сюда.
+Вход: корень репозитория, чистая feat/musicbee-parity, HEAD 92ea765; последние пять коммитов проверены. Запрошенного PARITY_MATRIX.md в этом коммите не было: протокол находился в MUSICBEE_PARITY.md. Здесь сохранены те же **90 строк и веса**; прежнее имя ведёт сюда.
 
 Все незакрытые строки аудио/форматов на входе: **A03, A04, A07, A09, A10, A12, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24; G02, G03, G04, G05, G06, G07, G12**. Связанная аппаратная приёмка **F05/F06** тоже была частичной. Исходные формулировки сохранены в истории 92ea765:MUSICBEE_PARITY.md; таблица ниже показывает текущий результат, включая оставшиеся нули.
 
@@ -89,10 +89,10 @@ PY
 | B08 | Динамические умные плейлисты | 0 | 1 | В1: в БД хранится правило; результат пересчитывается, не фиксированный список ID |
 | B09 | Рейтинг 0–5 | 0 | 1 | В1: целые звёзды в SQLite; перенос рейтинга в файловые теги — В2 |
 | B10 | Play/Skip Count, Added/Last Played | 0 | 0.5 | В1: фактически отрендеренное время, половина трека/240 s; Next = skip. В2: настраиваемые пороги и точный ledger коротких переходов |
-| B11 | Поиск дубликатов | 0 | 0.5 | В1: вероятные группы title/artist/округлённая duration; без fingerprint, hash и автоудаления |
+| B11 | Поиск дубликатов | 0 | 1 | В3: SHA-256 идентичных файлов + normalized title/artist и duration ±1 с; отчёт ошибок, без автоудаления |
 | B12 | Несколько библиотек / inbox | 0 | 0 | В2: единая библиотека приложения, `LUMEN_DATA_DIR` только для изоляции данных |
 | B13 | Virtual/custom tags и произвольные фильтры | 0 | 0 | В2: whitelist правил не является языком формул MusicBee |
-| B14 | Отдельные политики audiobook/podcast progress | 0 | 0 | В2: закладки и длительное resume не реализованы |
+| B14 | Отдельные политики audiobook/podcast progress | 0 | 0.5 | В3: persistent podcast bookmark, локальный кэш и resume; отдельных audiobook-политик нет |
 
 ### Теги, обложки, организация файлов
 
@@ -105,7 +105,7 @@ PY
 | C03 | Массовое редактирование | 0 | 1 | В1: выбор изменяемых полей, staging/reparse/sync, оригинал в sibling .bak, отчёт по файлам |
 | C04 | Встроенные и folder/cover обложки | 1 | 1 | Есть; производный JPEG-кэш, исходные изображения не подменяются при scan |
 | C05 | Замена / удаление embedded artwork | 0 | 1 | В1: выбор изображения, проверка формата/размера, пакетная запись |
-| C06 | Переименование по шаблону / organise | 0 | 0.5 | В1: 8 tokens, preview, collisions/traversal, аудио+.lrc, ID сохранены, rollback включая SQLite commit; только один filesystem |
+| C06 | Переименование по шаблону / organise | 0 | 1 | В3: 8 tokens, обязательный dry-run, collisions, audio+.lrc и ID; persistent write-ahead journal, SHA-256 Undo / interrupted recovery; один filesystem |
 | C07 | Автоорганизация при добавлении | 0 | 0 | В2: сейчас только явный preview/apply, scan ничего не переносит |
 | C08 | Получение тегов из имени/пути | 0 | 0 | В2: обратный parser шаблонов не сделан |
 | C09 | Online auto-tag / идентификация альбома | 0 | 0 | В2: сетевые провайдеры, сопоставление, подтверждение результата |
@@ -168,10 +168,10 @@ PY
 | G05 | CD ripping / secure verification | 0 | 0 | В2: отдельный путь, не импорт WAV |
 | G06 | CD burning | 0 | 0 | В2: отсутствует |
 | G07 | Audio converter / encoding presets | 0 | 1 | В2: очередь WAV16/24, FLAC16/24, Opus, Vorbis; MP3/AAC через явный локальный ffmpeg, шаблоны, RG/DSP, теги/обложки, cancel, no-clobber; один трек рендерится в память |
-| G08 | Sync/transcode на устройства / playlists | 0 | 0 | В2: нет device database и on-the-fly conversion |
+| G08 | Sync/transcode на устройства / playlists | 0 | 0.5 | В3: dry-run → оригиналы + relative M3U8, SHA-256, idempotent copy/update owned files; Pixel 7a / POCO F1 / folder. Без MTP/device DB, удаления и транскодирования |
 | G09 | iPod/iPhone integration | 0 | 0 | В2: проприетарные коннекторы MusicBee не включены |
-| G10 | Internet radio / URL streams / HLS | 0 | 0 | В2: сейчас только локальные файлы, playlist URLs отклоняются |
-| G11 | Podcast subscriptions / downloads | 0 | 0 | В2: нет сетевого subscription manager |
+| G10 | Internet radio / URL streams / HLS | 0 | 0.5 | В3: HTTP(S) / Icecast, M3U/PLS и избранное, native decode / bounded reads. Без HLS, ICY song titles и auto reconnect |
+| G11 | Podcast subscriptions / downloads | 0 | 1 | В3: RSS/Atom, подписки, ручной refresh, downloads и resume; UTF-8 / bounded HTTP, позиции сохраняются при обновлении и отписке |
 | G12 | CUE / image albums / chapter navigation | 0 | 1 | В2: UTF-8/CP1251/Shift-JIS CUE, INDEX00/01 и gaps, virtual tracks/теги/очередь, sample-exact общий decoder/SRC; split export; legacy encoding определяется эвристически |
 
 ### Интеграции
@@ -180,11 +180,11 @@ PY
 
 | ID | Возможность | 0.1.0 | Сейчас | Волна / фактический результат и остаток |
 |---|---|---:|---:|---|
-| H01 | Last.fm scrobbling / love | 0 | 0 | В2: локальное избранное не отправляется в Last.fm |
+| H01 | Last.fm scrobbling / love | 0 | 0.5 | В3: Last.fm + ListenBrainz, локальные ключи, durable per-service acknowledgements/retry; Last.fm session key вводится вручную, love API нет |
 | H02 | Online recommendations / related artists | 0 | 0 | В2: Auto-DJ сейчас работает только с локальными правилами |
 | H03 | Groove catalog integration | 0 | 0 | Упоминается К; В2 только после проверки фактической работоспособности сервиса |
 | H04 | UPnP/DLNA remote output | 0 | 0 | В2: не путать с системным выбором локального устройства |
-| H05 | Remote control / controller integrations | 0 | 0 | В2: нет публичного remote API; debug IPC не является таким API |
+| H05 | Remote control / controller integrations | 0 | 1 | В3: HTTP/JSON transport/status/queue/seek/volume, Bearer, disabled/loopback default и отдельный LAN; read/body bounds, без файлового API |
 | H06 | Plugin SDK / addon ecosystem | 0 | 0 | В2: API MusicBee 44/revision 59 не реализуется и не копируется |
 | H07 | SoundCloud integration | 0 | 0 | Упоминается К; В2: сетевой провайдер, без загрузки защищённых записей для разработки |
 
@@ -211,7 +211,7 @@ WASAPI Exclusive живёт на собственном MTA thread с negotiatio
 
 Библиотека: native watcher и сервис Auto-DJ работают вне UI/audio callback. SQLite rules используют whitelist колонок/операторов и SQL parameters, Unicode lower, depth≤8/nodes≤128; JSON не превращается в произвольный SQL. Старый JSON-кэш genre/bitrate инвалидируется и дополняется из тегов, пользовательская статистика сохраняется отдельно. Перенос файла по известной identity сохраняет playlist links и rating.
 
-Теги пишутся через собственный sibling staging-файл с повторным чтением, sync и сохранением оригинала `имя.lumen-<nonce>.bak`. Массовая операция имеет результат по каждому файлу, не обещает атомарность всей партии. Организация файлов требует preview/apply, не заменяет коллизии, переносит `.lrc`, сохраняет ID; ошибка БД возвращает файлы назад. Полный crash-recovery journal и перенос между томами — В2.
+Теги пишутся через собственный sibling staging-файл с повторным чтением, sync и сохранением оригинала `имя.lumen-<nonce>.bak`. Массовая операция имеет результат по каждому файлу, не обещает атомарность всей партии. Организация файлов требует preview/apply, не заменяет коллизии, переносит `.lrc`, сохраняет ID; ошибка БД возвращает файлы назад. В3 добавляет write-ahead журнал, SHA-256 Undo и восстановление незавершённого перемещения; перенос между томами не поддерживается.
 
 Реализация: [engine/DSP](crates/player-audio/src/), [library/rules/watch/tags/lyrics](crates/player-library/src/), [Tauri-команды](src-tauri/src/parity.rs), [хоткеи](src-tauri/src/shortcuts.rs), [UI](frontend/js/parity.js). Настройки сохраняются в `dsp.json`, `preferences.json`, `eq-profiles.json`, очередь — в `session.json`. Portable направляет их, SQLite, обложки, lyrics-cache, логи и WebView2 profile в sibling `data/`; installed-mode использует app data.
 
@@ -219,7 +219,7 @@ WASAPI Exclusive живёт на собственном MTA thread с negotiatio
 
 Текущий аудиопротокол и снимки: [AUDIO_VALIDATION.md](docs/AUDIO_VALIDATION.md). Историческая Волна 1: [PARITY_VALIDATION.md](docs/PARITY_VALIDATION.md). Автотесты включают точную PCM-границу, Crossfade endpoints/короткие треки, RG/peak/clipping/balance, direct renderer, SQLite/rule injection/миграцию, реальные FSEvents create/rename/delete, batch tags с неизменным PCM и .bak, rollback file+.lrc при deferred commit error, LRC/SYLT, M3U/M3U8/PLS round-trip и AutoEQ shapes.
 
-Остаток библиотеки/сети/синхронизации: оставшиеся B/C/D/E/H, device sync G08/G09, radio/podcasts G10/G11; ограничения — в строках таблицы. Бета-этап дополнительно реализовал session restore, embedded synchronized lyrics и LRCLIB-клиент.
+В3 закрывает базовые radio/podcasts, hash duplicate report, organize journal/Undo, folder sync и Remote API; остаток B/C/D/E/H и границы G08–G11 перечислены в строках таблицы. Бета-этап дополнительно реализовал session restore, embedded synchronized lyrics и LRCLIB-клиент.
 
 Аудиоостаток: сложный gapless AAC/MP4 A03, расширенные переходы A04, Smart RG A07, отдельные L/R пресеты A09, genre EQ A10, hardware rate на каждом треке A12, Windows hardware A14/F06, digital loopback/PCM32 A15, ASIO A16, multichannel A17, upmix/enhancer A18, полные silence/buffer политики A20/A21, Winamp bridge A22, DSD/DoP A23, MIDI/CD G03–G06 и неподдержанные редкие форматы G02. Это реальные незакрытые задачи.
 
@@ -246,3 +246,7 @@ WASAPI Exclusive живёт на собственном MTA thread с negotiatio
 | 10 | Windows Portable ZIP | Собран локально | Настоящий linked MSVC x64 release EXE + fixed WebView2 + empty data + checksum; packaging tests и CI шаг; запуск на Windows ещё нужен |
 
 Не объявляется доказанным по одному typecheck фактическое поведение Windows WebView/драйверов. ZIP готов к передаче тестеру; аппаратные WASAPI/SMTC и чистый Windows-профиль требуют отдельной runtime-приёмки. `.runtime/`, `target/`, `.tools/`, `dist-windows/` в Git не включены.
+
+## Волна 3 · 0.2.0 beta
+
+Рабочие вкладки библиотеки и плейлистов, ListenBrainz, радио/RSS и файловые операции реализованы как расширения существующего Liquid Glass. Это собственные сценарии с описанными границами, без утверждения о полной поведенческой идентичности MusicBee. [Протокол новой волны](docs/SERVICES_VALIDATION.md), [загрузка и запуск](README.md). Windows hardware и внешние аккаунты проверяются отдельно.

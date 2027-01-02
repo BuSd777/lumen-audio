@@ -1,0 +1,23 @@
+@font-face{font-family:'Lumen Nunito';src:url('../fonts/NunitoSans.ttf') format('truetype');font-weight:200 900;font-display:swap}
+@font-face{font-family:'Lumen Manrope';src:url('../fonts/Manrope.ttf') format('truetype');font-weight:200 800;font-display:swap}
+@font-face{font-family:'Lumen Rubik';src:url('../fonts/Rubik.ttf') format('truetype');font-weight:300 900;font-display:swap}
+@font-face{font-family:'Lumen Golos';src:url('../fonts/GolosText.ttf') format('truetype');font-weight:400 900;font-display:swap}
+:root{--font-ui:'Lumen Nunito',sans-serif;--font-lyrics:'Lumen Nunito',sans-serif;--ambient-rgb:86,86,86;--ambient-second:86,86,86;--ambient-third:86,86,86;font-family:var(--font-ui)}
+button,input,select,textarea{font-family:inherit}
+.ambient{background:radial-gradient(ellipse at 14% 30%,rgba(var(--ambient-rgb),.48),transparent 68%),radial-gradient(ellipse at 86% 16%,rgba(var(--ambient-second),.36),transparent 66%),radial-gradient(ellipse at 80% 92%,rgba(var(--ambient-third),.32),transparent 70%)}
+.ambient{background-color:var(--base)}
+.ambient::before,.ambient::after{background:transparent}
+.lyrics-panel,.context-lyrics,.context-lyrics-section{border:0;box-shadow:none;background:transparent}
+.lyrics-panel,.context-lyrics{font-family:var(--font-lyrics);mask-image:linear-gradient(transparent,#000 12%,#000 86%,transparent);padding-block:20px;scroll-padding-block:24px;scrollbar-width:none}
+.lyrics-panel::-webkit-scrollbar,.context-lyrics::-webkit-scrollbar{display:none;width:0;height:0}
+.lyric-line,.context-lyrics .lyric-line{font:inherit;font-size:17px;font-weight:500;line-height:1.6;color:#999da3;border:0;border-radius:0;background:transparent;box-shadow:none;padding:9px 0;opacity:.7;transition:color .35s,opacity .35s}
+.context-lyrics .lyric-line{font-size:14px}
+.lyric-line.is-near{opacity:1;color:#b4b7bc}
+.lyric-line.is-current,.lyric-line.is-current:hover{color:#fff;background:transparent;box-shadow:none;font-weight:650;opacity:1}
+.lyric-line:hover{background:transparent;color:#d6d8db;opacity:1}
+.lyric-word{color:#999da3;transition:color .18s}
+.lyric-line.is-current .lyric-word.is-sung,.lyric-line.is-current .lyric-word.is-active{color:#fff}
+[data-theme=light] .lyric-line.is-current{text-shadow:0 1px 6px rgba(0,0,0,.65)}
+.font-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.font-actions [role=status]{font-size:12px;color:var(--muted)}
+.signal-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:18px 0}.signal-verification{font-size:11px;color:var(--muted);line-height:1.7}.signal-verdict.is-direct{color:var(--accent)}
+.path-badge.bit-perfect-active{color:var(--accent);background:var(--selected)}

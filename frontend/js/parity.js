@@ -1,3 +1,5 @@
+import {OnlineSources} from './online.js';
+import {FileTools,renderDuplicates} from './files.js';
 import {AudioTools} from './audio.js';
 import {renderPreferences} from './preferences.js';
 import {LyricsViews} from './lyrics.js';
@@ -14,23 +16,23 @@ export class Parity {
   constructor(context){
     Object.assign(this,context);this.selected=new Set();this.browser={genre:'',artist:'',album:''};this.lyricsOpen=false;this.lyrics=null;this.lyricsVersion=0;this.theater=false;
     const nav=this.app.querySelector('.sidebar nav');
-    for(const [view,label,name] of [['browser','Обозреватель','library'],['smart','Умные плейлисты','queue'],['duplicates','Дубликаты','search'],['preferences','Настройки','eq']]){
+    for(const [view,label,name] of [['browser','Обозреватель','library'],['smart','Умные плейлисты','queue'],['duplicates','Дубликаты','search'],['online','Радио и подкасты','radio'],['files','Файлы и устройства','device'],['preferences','Настройки','eq']]){
       const b=document.createElement('button');b.className='nav-item';b.dataset.view=view;b.title=label;b.innerHTML=icon(name)+'<span>'+label+'</span>';b.onclick=()=>this.navTo(view);nav.append(b);
     }
-    this.audio=new AudioTools(this);this.lyricsViews=new LyricsViews(this);
+    this.online=new OnlineSources(this);this.files=new FileTools(this);this.audio=new AudioTools(this);this.lyricsViews=new LyricsViews(this);
     this.app.addEventListener('click',e=>{if(e.target.closest('#eq-profiles-open'))this.profiles();});
     document.addEventListener('keydown',e=>{if(e.key==='Tab'&&this.modal){const nodes=[...this.modal.querySelectorAll('button,input,select,textarea')].filter(n=>!n.disabled&&!n.hidden);const first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
   }
   get main(){return this.app.querySelector('#workspace');}
   run(operation){return this.task(null,operation);}
   render(view){
-    if(this.audio.render(view))return true;
+    if(this.online.render(view)||this.files.render(view)||this.audio.render(view))return true;
     if(!['browser','smart','duplicates','preferences'].includes(view))return false;
-    const names={browser:'Обозреватель',smart:'Умные плейлисты',duplicates:'Возможные дубликаты',preferences:'Настройки'};
-    this.main.innerHTML='<div class="view-head"><div><h1>'+names[view]+'</h1><p class="view-subtitle">'+({browser:'Жанр → Артист → Альбом',smart:'Живые правила медиатеки · AND / OR',duplicates:'Совпадение названия, артиста и длительности',preferences:'Аудиотракт, папки и управление'}[view])+'</p></div></div><section id="parity-content"></section>';
+    const names={browser:'Обозреватель',smart:'Умные плейлисты',duplicates:'Поиск дубликатов',preferences:'Настройки'};
+    this.main.innerHTML='<div class="view-head"><div><h1>'+names[view]+'</h1><p class="view-subtitle">'+({browser:'Жанр → Артист → Альбом',smart:'Живые правила медиатеки · AND / OR',duplicates:'Хеш файла и метаданные · без удаления',preferences:'Аудиотракт, папки и управление'}[view])+'</p></div></div><section id="parity-content"></section>';
     if(view==='browser')this.renderBrowser();
     if(view==='smart')this.renderSmart();
-    if(view==='duplicates')this.run(async()=>{const groups=await invoke('find_duplicates');if(this.state.view!=='duplicates')return;const content=this.main.querySelector('#parity-content');content.innerHTML='<p class="parity-note">'+groups.length+' групп. Сравните файлы перед удалением; автоматического удаления нет.</p>';for(const group of groups){const container=document.createElement('section');container.className='duplicate-group';content.append(container);this.renderTracks(container,group);}});
+    if(view==='duplicates')renderDuplicates(this);
     if(view==='preferences')this.renderPreferences();
     return true;
   }
@@ -57,7 +59,7 @@ export class Parity {
       select.onchange=()=>{select.checked?this.selected.add(t.id):this.selected.delete(t.id);toolbar.querySelector('.selection-count').textContent=tracks.filter(t=>this.selected.has(t.id)).length+' выбрано';all.checked=tracks.every(t=>this.selected.has(t.id));};
       row.querySelector('.track-index').replaceChildren(select);
       const favorite=row.querySelector('[data-favorite]'),actions=document.createElement('div');actions.className='track-actions';favorite.replaceWith(actions);actions.append(favorite);
-      const menu=document.createElement('button');menu.className='icon-button track-menu';menu.innerHTML=icon('more');menu.ariaLabel='Действия: '+t.title;menu.onclick=()=>this.trackMenu(t);actions.append(menu);
+      const menu=document.createElement('button');menu.className='icon-button track-menu';menu.innerHTML=icon('more');menu.ariaLabel='Действия: '+t.title;menu.onclick=e=>{e.stopPropagation();this.trackMenu(t);};actions.append(menu);
       row.title=t.path+'\n'+(t.rating||0)+' ★ · '+(t.play_count||0)+' прослушиваний · '+(t.skip_count||0)+' пропусков';
     });
     toolbar.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>{const ids=this.selectedIds(tracks);if(!ids.length)return;({next:()=>this.run(()=>invoke('enqueue',{ids,next:true})),enqueue:()=>this.run(()=>invoke('enqueue',{ids,next:false})),tags:()=>this.tagEditor(ids),organize:()=>this.organize(ids),export:()=>this.export(ids)}[b.dataset.batch])();});
@@ -66,9 +68,9 @@ export class Parity {
     this.closeDialog();this.previousFocus=document.activeElement;
     const modal=document.createElement('section');modal.className='parity-dialog glass';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',title);
     modal.innerHTML='<div class="panel-title"><h2>'+esc(title)+'</h2><button class="icon-button" data-close aria-label="Закрыть">'+icon('close')+'</button></div>'+html;
-    this.app.querySelector('.app-shell').append(modal);this.modal=modal;this.main.inert=true;modal.querySelector('[data-close]').onclick=()=>this.closeDialog();modal.querySelector('input,button')?.focus();return modal;
+    this.app.querySelector('.app-shell').append(modal);this.modal=modal;this.main.inert=true;this.app.querySelector('.workspace-tabs').inert=true;modal.querySelector('[data-close]').onclick=()=>this.closeDialog();modal.querySelector('input,button')?.focus();return modal;
   }
-  closeDialog(){if(this.modal){this.modal.remove();this.modal=null;this.main.inert=false;this.previousFocus?.focus();}}
+  closeDialog(){if(this.modal){this.modal.remove();this.modal=null;this.main.inert=false;this.app.querySelector('.workspace-tabs').inert=false;this.previousFocus?.focus();}}
   escape(){this.closeDialog();if(this.theater)this.setTheater(false);}
   trackMenu(t){
     const m=this.openDialog(t.title,'<p class="parity-note">'+esc(t.path)+'</p><div class="menu-actions"><button class="pill" id="track-next">Играть следующим</button><button class="pill" id="track-enqueue">Добавить в очередь</button><button class="pill" id="track-tags">Редактировать теги</button></div><label class="setting-row">Рейтинг <select id="track-rating" aria-label="Рейтинг">'+Array.from({length:6},(_,n)=>'<option value="'+n+'" '+(t.rating===n?'selected':'')+'>'+(n?'★'.repeat(n):'Без оценки')+'</option>').join('')+'</select></label><p class="parity-note">Прослушивания: '+t.play_count+' · Пропуски: '+t.skip_count+' · '+t.bitrate+' kbps</p>');
@@ -96,7 +98,7 @@ export class Parity {
     const m=this.openDialog('Организация файлов','<p class="parity-note">Только выбранные файлы. Шаблон: {artist}, {album_artist}, {album}, {title}, {genre}, {year}, {track}, {disc}. Расширение добавляется автоматически. Связанные .lrc перемещаются вместе с аудио. Перемещение — в пределах одного диска.</p><label class="tag-field">Шаблон<input id="file-template" type="text" value="{album_artist}/{album}/{track} - {title}"></label><div class="menu-actions"><button class="pill" id="file-preview">Выбрать папку и просмотреть</button><button class="pill primary" id="file-apply" disabled>Применить план</button></div><pre class="operation-result" id="file-plan" role="status"></pre>');
     m.querySelector('#file-preview').onclick=()=>this.run(async()=>{plan=await invoke('organize_preview',{ids,template:m.querySelector('#file-template').value});m.querySelector('#file-plan').textContent=plan?plan.moves.flatMap(v=>[v,...(v.sidecars||[])]).map(v=>v.from+'\n→ '+v.to).join('\n\n'):'';m.querySelector('#file-apply').disabled=!plan?.moves.length;});
     m.querySelector('#file-template').oninput=()=>{plan=null;m.querySelector('#file-apply').disabled=true;};
-    m.querySelector('#file-apply').onclick=()=>this.run(async()=>{await invoke('organize_apply',{plan});m.querySelector('#file-apply').disabled=true;this.toast('Файлы перемещены, ссылки в плейлистах сохранены');await this.refresh();});
+    m.querySelector('#file-apply').onclick=()=>this.run(async()=>{await invoke('organize_apply',{plan});m.querySelector('#file-apply').disabled=true;this.toast('Файлы перемещены. Undo: Файлы и устройства → Журнал');await this.refresh();});
   }
   export(ids){const m=this.openDialog('Экспорт плейлиста','<label class="setting-row">Формат<select id="playlist-format"><option>m3u8</option><option>m3u</option><option>pls</option></select></label><p class="parity-note">UTF-8, абсолютные локальные пути, порядок и повторы сохраняются. Выберите новое имя файла.</p><button class="pill primary" id="playlist-export">Сохранить файл</button>');m.querySelector('#playlist-export').onclick=()=>this.run(async()=>{const path=await invoke('export_playlist',{ids,format:m.querySelector('#playlist-format').value});if(path){this.toast('Сохранено: '+path);this.closeDialog();}});}
   renderSmart(){
@@ -116,7 +118,7 @@ export class Parity {
     const notice=this.main.querySelector('#output-notice');if(notice)notice.textContent=status.output_notice||'';
     const direct=this.main.querySelector('#direct-status');if(direct)direct.textContent='Direct активен: '+(status.direct_active?'да':'нет')+' · Underruns: '+status.underruns;
   }
-  profiles(){this.run(async()=>{const profiles=await invoke('eq_profiles');const m=this.openDialog('Профили EQ','<label class="tag-field">Профиль<select id="saved-profile">'+profiles.map(p=>'<option>'+esc(p.name)+'</option>').join('')+'</select></label><p class="parity-note" id="profile-origin">'+esc(profiles[0]?.origin||'')+'</p><div class="menu-actions"><button class="pill" id="profile-apply">Применить</button><button class="pill" id="profile-import">Импорт AutoEQ / .sde / JSON</button></div><label class="tag-field">Сохранить текущую настройку<input id="profile-name" type="text" placeholder="Название профиля"></label><button class="pill primary" id="profile-save">Сохранить профиль</button><button class="pill" id="profile-export-autoeq">Экспорт AutoEQ .txt</button><button class="pill" id="profile-delete">Удалить пользовательский</button>');m.querySelector('#saved-profile').onchange=e=>m.querySelector('#profile-origin').textContent=profiles.find(p=>p.name===e.target.value)?.origin||'';m.querySelector('#profile-apply').onclick=()=>this.run(async()=>{const origin=await invoke('apply_eq_profile',{name:m.querySelector('#saved-profile').value});this.toast(origin);await this.refresh();});m.querySelector('#profile-import').onclick=()=>this.run(async()=>{const result=await invoke('import_file');if(result){this.toast(result);await this.refresh();}});m.querySelector('#profile-export-autoeq').onclick=()=>this.run(async()=>{const path=await invoke('export_autoeq');if(path)this.toast('Сохранено: '+path);});m.querySelector('#profile-delete').onclick=()=>this.run(async()=>{await invoke('delete_eq_profile',{name:m.querySelector('#saved-profile').value});this.profiles();});m.querySelector('#profile-save').onclick=()=>this.run(async()=>{await invoke('save_eq_profile',{name:m.querySelector('#profile-name').value});this.toast('Профиль сохранён');this.profiles();});});}
+  profiles(){this.run(async()=>{const profiles=await invoke('eq_profiles');const m=this.openDialog('Профили EQ','<label class="tag-field">Профиль<select id="saved-profile">'+profiles.map(p=>'<option>'+esc(p.name)+'</option>').join('')+'</select></label><p class="parity-note" id="profile-origin">'+esc(profiles[0]?.origin||'')+'</p><div class="menu-actions"><button class="pill" id="profile-apply">Применить</button><button class="pill" id="profile-import">Импорт AutoEQ / .sde / JSON</button></div><label class="tag-field">Сохранить текущую настройку<input id="profile-name" type="text" placeholder="Название профиля"></label><button class="pill primary" id="profile-save">Сохранить профиль</button><button class="pill" id="profile-export-autoeq">Экспорт AutoEQ .txt</button><button class="pill" id="profile-export-json">Экспорт EQ / DSP .json</button><button class="pill" id="profile-delete">Удалить пользовательский</button>');m.querySelector('#saved-profile').onchange=e=>m.querySelector('#profile-origin').textContent=profiles.find(p=>p.name===e.target.value)?.origin||'';m.querySelector('#profile-apply').onclick=()=>this.run(async()=>{const origin=await invoke('apply_eq_profile',{name:m.querySelector('#saved-profile').value});this.toast(origin);await this.refresh();});m.querySelector('#profile-import').onclick=()=>this.run(async()=>{const result=await invoke('import_file');if(result){this.toast(result);await this.refresh();}});m.querySelector('#profile-export-autoeq').onclick=()=>this.run(async()=>{const path=await invoke('export_autoeq');if(path)this.toast('Сохранено: '+path);});m.querySelector('#profile-export-json').onclick=()=>this.run(async()=>{const path=await invoke('export_eq_profile');if(path)this.toast('Профиль сохранён: '+path);});m.querySelector('#profile-delete').onclick=()=>this.run(async()=>{await invoke('delete_eq_profile',{name:m.querySelector('#saved-profile').value});this.profiles();});m.querySelector('#profile-save').onclick=()=>this.run(async()=>{await invoke('save_eq_profile',{name:m.querySelector('#profile-name').value});this.toast('Профиль сохранён');this.profiles();});});}
   loadLyrics(track,container){return this.lyricsViews.load(track,container);}
   syncLyrics(position){this.lyricsViews.sync(position);}
   addTheaterButton(){const actions=this.main.querySelector('.now-options');if(!actions)return;const b=document.createElement('button');b.className='icon-button';b.id='theater-open';b.ariaLabel=this.theater?'Выйти из Theater':'Theater · обложка на весь экран';b.innerHTML=icon('expand');b.onclick=()=>this.setTheater(!this.theater);actions.append(b);}
