@@ -5,7 +5,7 @@
    Compiling tauri-plugin-fs v2.8.0
    Compiling tauri-plugin-global-shortcut v2.4.1
    Compiling tauri-plugin-dialog v2.9.0
-   Compiling lumen-audio v0.2.0 (/Users/ila/Dev/liquid-player/src-tauri)
+   Compiling lumen-audio v0.2.0 (/path/to/liquid-player/src-tauri)
     Checking rusqlite v0.44.0
     Checking socket2 v0.6.7
     Checking mio v1.2.6
@@ -29,6 +29,6 @@
     Checking hyper-tls v0.6.0
     Checking reqwest v0.13.6
     Checking tauri-runtime-wry v2.14.0
-    Checking player-audio v0.2.0 (/Users/ila/Dev/liquid-player/crates/player-audio)
-    Checking player-library v0.2.0 (/Users/ila/Dev/liquid-player/crates/player-library)
+    Checking player-audio v0.2.0 (/path/to/liquid-player/crates/player-audio)
+    Checking player-library v0.2.0 (/path/to/liquid-player/crates/player-library)
     Finished `dev` profile [unoptimized] target(s) in 13.53s

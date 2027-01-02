@@ -29,6 +29,21 @@ pub struct Appearance {
     pub hidden_tabs: Vec<String>,
     pub ui_font: String,
     pub lyrics_font: String,
+    pub spectrum_mode: Option<SpectrumMode>,
+    pub ui_font_scale: u16,
+    pub lyrics_font_scale: u16,
+    pub show_online_services: bool,
+    pub show_lastfm: bool,
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum SpectrumMode {
+    Bars,
+    Fft,
+    Wave,
+    Vu,
+    Curve,
+    Off,
 }
 impl Default for Appearance {
     fn default() -> Self {
@@ -40,12 +55,73 @@ impl Default for Appearance {
             hidden_tabs: vec![],
             ui_font: "nunito".into(),
             lyrics_font: "nunito".into(),
+            spectrum_mode: None,
+            ui_font_scale: 100,
+            lyrics_font_scale: 100,
+            show_online_services: false,
+            show_lastfm: false,
         }
     }
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FontPreferences {
+    pub ui_font: String,
+    pub lyrics_font: String,
+    pub ui_font_scale: u16,
+    pub lyrics_font_scale: u16,
+}
+fn valid_font_scale(scale: u16) -> bool {
+    (85..=130).contains(&scale) && scale.is_multiple_of(5)
+}
+#[tauri::command]
+pub fn set_font_preferences(fonts: FontPreferences, app: tauri::AppHandle) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    if !valid_font_scale(fonts.ui_font_scale) || !valid_font_scale(fonts.lyrics_font_scale) {
+        return Err("Масштаб шрифта: 85–130%, шаг 5%".into());
+    }
+    if !crate::typography::valid_font(&state.data, &fonts.ui_font)
+        || !crate::typography::valid_font(&state.data, &fonts.lyrics_font)
+    {
+        return Err("Неизвестный шрифт".into());
+    }
+    let preferences = {
+        let mut current = state.preferences.lock().unwrap();
+        let mut next = current.clone();
+        next.appearance.ui_font = fonts.ui_font;
+        next.appearance.lyrics_font = fonts.lyrics_font;
+        next.appearance.ui_font_scale = fonts.ui_font_scale;
+        next.appearance.lyrics_font_scale = fonts.lyrics_font_scale;
+        player_library::storage::save(&state.data.join("preferences.json"), &next)
+            .map_err(error)?;
+        *current = next.clone();
+        next
+    };
+    let _ = app.emit("preferences-changed", preferences);
+    Ok(())
+}
+#[tauri::command]
+pub fn set_spectrum_mode(mode: SpectrumMode, app: tauri::AppHandle) -> CommandResult<()> {
+    let state = app.state::<AppState>();
+    let preferences = {
+        let mut current = state.preferences.lock().unwrap();
+        let mut next = current.clone();
+        next.appearance.spectrum_mode = Some(mode);
+        player_library::storage::save(&state.data.join("preferences.json"), &next)
+            .map_err(error)?;
+        *current = next.clone();
+        next
+    };
+    let _ = app.emit("preferences-changed", preferences);
+    Ok(())
 }
 #[tauri::command]
 pub fn set_preferences(preferences: Preferences, app: tauri::AppHandle) -> CommandResult<()> {
     preferences.output.validate().map_err(error)?;
+    if !valid_font_scale(preferences.appearance.ui_font_scale)
+        || !valid_font_scale(preferences.appearance.lyrics_font_scale)
+    {
+        return Err("Масштаб шрифта: 85–130%, шаг 5%".into());
+    }
     if !matches!(
         preferences.appearance.theme.as_str(),
         "dark" | "light" | "clear"
@@ -607,4 +683,49 @@ pub fn start_library_services(app: tauri::AppHandle) {
             std::thread::sleep(Duration::from_millis(200));
         }
     });
+}
+
+#[cfg(test)]
+mod spectrum_preferences_tests {
+    use super::*;
+
+    #[test]
+    fn old_profiles_default_and_all_spectrum_modes_roundtrip() {
+        let old: Preferences = serde_json::from_str(r#"{"appearance":{"theme":"light"}}"#).unwrap();
+        assert_eq!(old.appearance.theme, "light");
+        assert_eq!(old.appearance.spectrum_mode, None);
+        assert_eq!(old.appearance.ui_font_scale, 100);
+        assert_eq!(old.appearance.lyrics_font_scale, 100);
+        assert!(!old.appearance.show_online_services);
+        assert!(!old.appearance.show_lastfm);
+        for mode in [
+            SpectrumMode::Bars,
+            SpectrumMode::Fft,
+            SpectrumMode::Wave,
+            SpectrumMode::Vu,
+            SpectrumMode::Curve,
+            SpectrumMode::Off,
+        ] {
+            let mut preferences = old.clone();
+            preferences.appearance.spectrum_mode = Some(mode);
+            preferences.appearance.ui_font_scale = 85;
+            preferences.appearance.lyrics_font_scale = 130;
+            let json = serde_json::to_vec(&preferences).unwrap();
+            let restored: Preferences = serde_json::from_slice(&json).unwrap();
+            assert_eq!(restored.appearance.spectrum_mode, Some(mode));
+            assert_eq!(restored.appearance.theme, "light");
+            assert_eq!(restored.appearance.ui_font_scale, 85);
+            assert_eq!(restored.appearance.lyrics_font_scale, 130);
+        }
+        assert!(serde_json::from_str::<SpectrumMode>(r#""unknown""#).is_err());
+    }
+    #[test]
+    fn font_scales_accept_only_bounded_five_percent_steps() {
+        for value in [85, 90, 95, 100, 105, 110, 115, 120, 125, 130] {
+            assert!(valid_font_scale(value));
+        }
+        for value in [0, 84, 86, 99, 131, u16::MAX] {
+            assert!(!valid_font_scale(value));
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # Lumen Audio v0.2.0-beta.2 — чек-лист
 
-Статус: подготовка к облачному CI и ручной приёмке, **пакеты beta.2 локально не собирались**. База — `feat/musicbee-parity`, `7233a0161e1fe8dba07bfc19b56c53ec56df7811`. Рабочая ветка — `feat/beta2-portable-audiophile`. Опубликованный beta.1 не изменяется.
+Статус на 2027-01-02: исправления Zw3LYY реализованы, лёгкие локальные проверки выполнены; **нативный Windows CI и приёмка Headphones TE-C ещё обязательны**. Рабочая ветка — `feat/beta2-portable-audiophile`, исходный HEAD перед исправлениями — `26c90ac`. Пакеты beta.2 локально не собирались. Опубликованный beta.1 не изменяется.
 
 ## Изменения относительно beta.1
 
@@ -12,8 +12,31 @@
 - CI проверяет x64 PE, allowlist, пустую data/, ZIP CRC и размер **до upload**. Создаёт и повторно читает `SHA256SUMS.txt`, пересчитывая SHA-256 каждого файла. При сборке черновика после download снова проверяет SHA-256, структуру/CRC/размер Lite и полноту Windows/macOS пакетов.
 - Теги `v*` готовят только **draft prerelease** с общим `SHA256SUMS.txt`. Уже опубликованный релиз изменять запрещено в самом workflow. Full из ручного запуска автоматически в релиз не добавляется.
 - Позиционирование **Audiophile music player / Аудиофильский плеер** добавлено в README EN/RU, Cargo/package/Tauri descriptions, заголовок окна и документа, подпись в настройках «Аудио и движок», README внутри Lite, заголовок и заметки будущего релиза. Это выполняет просьбу Zw3LYY после теста Windows 11.
-- Базовая версия приложения остаётся `0.2.0` во всех манифестах; beta.2 — prerelease-метка `v0.2.0-beta.2` и суффикс имён пакетов. Нетеговые сборки также получают суффикс `-beta.2`. CI отклоняет тег с другой базовой версией. Bundle identifier `audio.lumen.player`, схема данных и аудиодвижок сохранены.
+- Базовая версия приложения остаётся `0.2.0` во всех манифестах; beta.2 — prerelease-метка `v0.2.0-beta.2` и суффикс имён пакетов. Нетеговые сборки также получают суффикс `-beta.2`. CI отклоняет тег с другой базовой версией. Bundle identifier `audio.lumen.player` сохранён. Новые поля внешнего вида имеют совместимые defaults для старых профилей.
 - Для **установщиков**, только при Full, явно задан `bundle.windows.webviewInstallMode = {type: downloadBootstrapper, silent: true}`. Этот параметр не устанавливает runtime при запуске Portable Lite.
+
+## Исправления 1–10: реализация и критерии приёмки
+
+PASS относится к реализации и локальным проверкам, а не к работе Windows-драйвера. Все ручные пункты ниже остаются незакрытыми до отчёта тестера. Браузерный smoke использует синтетические данные и подменяет IPC; он не включает звук и не открывает реальные файлы библиотеки.
+
+| № / приоритет | Реализовано | Локальное доказательство | Обязательно в Windows / CI |
+|---|---|---|---|
+| 1 / P0 | Детерминированный Shared selector; whitelist F32/F64/I32/I24/I16, U8/U24 исключены. Typed CPAL I24, valid bits вместо размера контейнера. Native Exclusive пробуется до Shared enumeration. Ошибки WASAPI развёрнуты с этапом/HRESULT. | `output_policy` — 4 теста с настоящими CPAL ranges, U8 первым/default, перестановками, rates 44.1/48/96/192, integer fallback и I24↔F32/S24-in-S32. Существующие тесты integer PCM и Direct проходят. | Нативная Windows-компиляция; вся PCM-матрица ниже на TE-C, включая отказ Exclusive и Shared fallback. |
+| 2 / P1 | Два масштаба 85–130%, шаг 5%, −/+, slider, reset 100%; отдельные CSS variables, автосохранение только font-полей. Custom font picker с собственными families, UI/lyrics previews RU/EN + формат. | JS model tests; браузер: независимые 130%/85%, смена семейства, CSS computed styles и восстановление профиля. | 85/100/130%, Windows DPI 100/150%, клавиатура dropdown, импорт своего шрифта, Mini, restart. |
+| 3 / P1 | Sticky «К альбомам» внутри `.album-detail.library-scroll`; постоянная «Назад», album/artist links в Now Playing, включая пустой экран. | Браузер: 41 трек, кнопка сохраняет Y при scroll-to-bottom; Now→Back восстанавливает альбом; обе ссылки открывают библиотеку. | Повторить на длинном альбоме в начале/середине/конце, при play/pause/смене трека и размера окна. |
+| 4 / P0 | Кнопка Enable / ON→Disable / Shared→Retry по фактическому тракту. Явное предупреждение: программная громкость станет 100%. | Model tests и браузерная смена состояний с fixture IPC; actions не исчезают после включения. | Реальные Exclusive, принудительный Shared и повтор. До включения уменьшить hardware volume. |
+| 5 / P1 | Переход через transform; native scroll остаётся доступным. Opacity неактивных строк, reduced motion. Enhanced LRC использует только явные timestamps, повреждённые слова → line fallback. | 6 Cargo LRC tests + activeWord tests; браузер: follow/scroll/reduced motion. | Обычный/Enhanced LRC, offset ±, seek назад, повреждённые метки, длинная строка, pause/manual scroll. |
+| 6 / P1 | Разделы «Альбомы» / «Исполнители» / «Треки», cover/year/album artist; открытие полного альбома. | Grouped model tests; браузер: один альбом с годом + все 41 трек и переходы. | Поиск по названию альбома из фидбека: карточка альбома и треки одновременно, кириллица, no-results, одинаковые названия у разных авторов. |
+| 7 / P1 | Публичные IDs `android` / `dap` / `folder`; Android-смартфон / планшет, Hi-Fi / DAP плеер, Сменный диск / USB-флешка / папка. UI/README/примеры/логи обезличены. | Браузер проверяет три подписи и payload IDs; integration sync test проверяет preview/apply/idempotence/ownership. | Все три dry-run на копии коллекции. Оригиналы без transcoding; MTP напрямую не обещается. Пользовательское имя профиля не добавлялось: это опция, не блокер. |
+| 8 / P1 | 6 Canvas 2D modes: mirror bars, FFT + peak-hold, signed waveform, независимые L/R VU, filled gradient curve, Off. Сохранение в profile; caption/tooltip текущего и следующего режима. | 6 visualizer UI tests, 2 Rust spectrum tests, браузерные mode/persistence/60 FPS/reduced motion/Off checks. | Длительный Now Playing, CPU/60 Hz на ПК тестера, pause, minimize, seek и переключения без накопления RAF. |
+| 9 / P2 | Внутренний scroll в sidebar с clipping; убран шов Import. Сплошная seek track/focus. Radio/podcasts и Last.fm скрыты по умолчанию, включаются в Settings, код сохранён. | Браузер: clipping и hidden defaults; CSS/integration guards. | Визуальная приёмка sidebar/seekbar на исходном проблемном треке и Windows WebView2; toggles ON→OFF→restart. |
+| 10 | Audiophile / аудиофильский плеер сохранён; этот checklist и release notes обновлены. | Проверки исходников/тестов; CI включает новый JS test glob и синтаксическую проверку всех JS. | Успешный GitHub Actions Windows runner, реальный артефакт и отчёт Zw3LYY. CI не запускался, push не выполнялся. |
+
+### Почему возникал U8
+
+В исходном HEAD `26c90ac` файл `crates/player-audio/src/engine.rs`, строки **359–364**, выбирал первый `supported_output_configs().find_map(try_with_sample_rate)` при смене частоты без фильтра SampleFormat. CPAL 0.18.2 WASAPI перечисляет U8 раньше более точных форматов. Затем match на строке **478** возвращал `Unsupported device format: U8`; ветки I24 не было. Это ошибка выбора формата устройства при переходе к Shared, а не определение исходного FLAC как 8-bit. Отличающийся результат при 24/192 зависит от принятого Exclusive/config драйвера; без лога TE-C конкретный путь этого трека не утверждается.
+
+Теперь `output_policy.rs` отбрасывает неподдерживаемые форматы независимо от порядка и default, выбирает requested rate, затем stereo/precision, при необходимости реально поддержанную fallback rate. F32 конвертирует 24-bit PCM без потери значащих целых; I24 использует typed CPAL backend, а native WASAPI — существующий `integer_pcm` для packed S24/S24-in-S32. Shared всегда отображается как Shared, с фактической частотой и без обещания bit-perfect. HRESULT `0x80070002` сохраняется вместе с `ERROR_FILE_NOT_FOUND` и этапом сбоя; это код отсутствующего объекта/ресурса Windows, а не доказательство отсутствия музыкального файла. Для этапа MMCSS дана отдельная подсказка о задаче Pro Audio. Вложенное `Ok(Err(...))` в UI не выводится.
 
 ## Условия выпуска и облачный прогон
 
@@ -71,7 +94,21 @@ if ($actual -ine $expected) { throw 'SHA-256 mismatch' }
 
 ### Аудиосценарии и диагностика
 
-Использовать свои локальные WAV/FLAC 16/24 bit 44,1/48/96 kHz, один поддерживаемый lossy-файл, пару треков одного альбома с **разными Track Gain и общим Album Gain**, файл без RG-тегов и копии для записи тегов. Не распространять чужие записи. Слушать на комфортной громкости: кнопка Bit-Perfect поднимает программную громкость до 100%.
+Использовать свои локальные WAV/FLAC 16/24 bit 44,1/48/96/192 kHz, один поддерживаемый lossy-файл, пару треков одного альбома с **разными Track Gain и общим Album Gain**, файл без RG-тегов и копии для записи тегов. Не распространять чужие записи. Слушать на комфортной громкости: кнопка Bit-Perfect поднимает программную громкость до 100%.
+
+#### P0: обязательная матрица Headphones TE-C
+
+Каждую строку запускать отдельно из остановленного состояния: сначала запрошенные Direct/Exclusive, затем обычный Shared с match-source-rate. Дополнительно повторить с Exclusive, занятым другим приложением, чтобы получить настоящий Shared fallback. Для каждого запуска: звук ≥30 с, pause/resume, seek, отсутствие U8 toast, actual backend/rate/valid bits, output_notice/HRESULT, underruns до/после. Если Exclusive не поддержан, Shared должен играть, явно показывая mixer/SRC; ACTIVE недопустим. Не утверждать поддержку драйвером всех Exclusive форматов заранее.
+
+| Исходный FLAC | Native Exclusive / Direct | Shared / forced fallback | Статус тестера |
+|---|---|---|---|
+| **16 bit / 44 100 Hz** | Сохранить известный рабочий `Int 16/16 · event · MMCSS Pro Audio`; rate 44 100, без обработки. | Звук есть; F32/F64/I32/I24/I16, никогда U8; фактическая частота видна. | [ ] PENDING |
+| **24 bit / 48 000 Hz** | Повторить исходный P0-файл; integer 24/24 или 24/32 при поддержке DAC. | Даже при отказе Exclusive музыка играет; нет `Unsupported device format: U8`. | [ ] PENDING |
+| **24 bit / 96 000 Hz** | Проверить и полный трек, и seek; правильные sign/valid bits. | Звук есть, supported rate либо честный SRC к rate устройства. | [ ] PENDING |
+| **24 bit / 192 000 Hz** | Не потерять ранее работавший формат; записать фактически принятый контейнер. | Звук есть; readable fallback, без `Ok(Err(...))`. | [ ] PENDING |
+
+- [ ] На `0x80070002` видны исходный HRESULT, `ERROR_FILE_NOT_FOUND` и этап Endpoint / IsFormatSupported / Initialize / EventHandle / MMCSS. Не заменять ошибку общим «файл музыки не найден». Не требовать воспроизведения ошибки, если драйвер её больше не возвращает.
+- [ ] Кнопка проходит **«Включить Bit-Perfect (1 клик)» → «Bit-Perfect: ВКЛ · Выключить» → выключение**. При actual Shared и requested Direct: **«Bit-Perfect недоступен (Shared) · Повторить»**; повтор согласует актуальное состояние. Предупреждение 100% видно до клика.
 
 | Сценарий | Ожидаемое состояние / критерий |
 |---|---|
@@ -86,17 +123,29 @@ if ($actual -ine $expected) { throw 'SHA-256 mismatch' }
 | RG2 / EBU R128 scan → preview → запись → undo | Анализ сам не пишет теги; Track/Album gain и true peak отображаются. Только на копиях файлов: явное разрешение overwrite, резервная копия и восстановление. После записи перечитать библиотеку и повторить Track/Album. CUE не перезаписывает общие теги образа для отдельного трека. |
 | Gapless, Crossfade, длительное воспроизведение | Два соседних gapless-трека при Crossfade 0, затем Crossfade 3 с с разными RG. ≥30 минут воспроизведения: нет щелчков/зависаний, счётчик underruns записан до/после. Отдельно unplug/replug USB DAC и системная смена устройства. |
 
-**ACTIVE — отчёт о фактическом режиме, не сертификат цифровой идентичности.** Внутренний PCM — float32, сохранность исходного PCM32 не гарантируется. Для доказательства bit-perfect нужен отдельный цифровой захват/сравнение с выравниванием задержки и контролем rate/valid bits; сейчас такой loopback не выполнен и движок ради него не меняется.
+**ACTIVE — отчёт о фактическом режиме, не сертификат цифровой идентичности.** Внутренний PCM — float32, сохранность исходного PCM32 не гарантируется. Для доказательства bit-perfect нужен отдельный цифровой захват/сравнение с выравниванием задержки и контролем rate/valid bits; сейчас такой loopback не выполнен.
 
-## Точные модули следующего этапа: Signal Path / ReplayGain / bit-perfect
+### P1/P2: интерфейс и настройки Zw3LYY
 
-Это карта для диагностики и последующей отдельной задачи. Перечисленные Rust-модули и аудиологика JS **не изменяются** в beta.2; в preferences.js добавлена только текстовая подпись.
+- [ ] **Шрифты:** отдельно UI/lyrics 85/100/130%; −/+ ровно 5%, границы не переходятся, reset 100%. Slider обновляет CSS мгновенно, значения переживают закрытие/запуск без общего Save. Выбор dropdown: Tab, стрелки/Home/End/Escape; каждый вариант своим font-family. Превью содержит кириллицу/латиницу и `FLAC · 24 bit / 192 kHz · 03:42`. Проверить минимальное окно, DPI 100/150%, Mini и свой импортированный шрифт; нет обрезанных контролов/горизонтального overflow.
+- [ ] **Липкая «К альбомам»:** длинный альбом ≥41 трека; скролл сверху до последнего трека, play/pause, смена текущего трека, favorite и resize. Кнопка остаётся над списком, фон цельный, click возвращает к альбомам. В Now Playing «Назад» видна при пустой очереди и во время воспроизведения; album/artist открывают нужную коллекцию.
+- [ ] **LRC:** обычный построчный, Enhanced с реальными `<mm:ss.xx>`, offset ±, повторные line stamps, битый tag/обратный порядок/время слова за следующей строкой. Никаких синтетических таймингов; fallback сохраняет текст. Follow без рывков, soft fade, seek назад, клавиатура/колесо в паузе; Windows reduced motion убирает transition.
+- [ ] **Поиск:** на названии альбома видны его cover/year/artist и полная группа треков; авторы отдельной группой. Проверить одноимённые альбомы разных авторов, пустой/кириллический запрос, no-results. Открытие карточки снимает поиск и показывает весь альбом.
+- [ ] **Публичные устройства:** только Android-смартфон / планшет; Hi-Fi / DAP плеер; Сменный диск / USB-флешка / папка. Для каждой категории dry-run→apply на тестовой папке, повторный apply без дубликатов; относительный M3U8, без удаления чужих файлов.
+- [ ] **Визуализатор:** одной кнопкой циклически все 6 режимов, tooltip/caption меняются вместе; выбранный режим сохраняется после restart. FFT peak-hold работает, осциллограмма имеет знак и использует PCM, VU различает L/R. Проверить mono, один молчащий канал, pause, seek, resize, minimize/restore, уход с Now Playing; Off не рисует Canvas. Сравнить CPU с Off и убедиться в плавности на реальном 60 Hz дисплее; reduced motion ≤4 снимков/с. Локальные synthetic FPS не являются замером Windows CPU.
+- [ ] **Sidebar / seekbar:** scrollbar внутри скруглений при скролле сверху/снизу, над Import нет блика/шва. На исходном проблемном треке проверить seekbar в начале/середине/конце, отсутствие левого пунктира и видимый focus с клавиатуры.
+- [ ] **Опциональные сервисы:** в старом и новом профиле по умолчанию скрыты Radio/podcasts и Last.fm; Settings включает каждый отдельно, Save/restart сохраняет выбор. Скрытие не удаляет код, подписки или сохранённые ключи. Использовать свои тестовые учётные данные и не включать их в отчёт.
+
+## Модули диагностики и регрессии
+
+Это карта для CI и ручной приёмки. В этой задаче изменены engine/output policy/WASAPI error path, spectrum telemetry, LRC, UI и настройки. Рабочие event-driven Exclusive и MMCSS Pro Audio сохранены; факт работы на конкретном Windows-драйвере подтверждает только повторная приёмка.
 
 | Модуль | Ответственность и точки проверки |
 |---|---|
 | `crates/player-audio/src/signal.rs` | `SignalPath` / `SignalStage`, `inspect`: effective stages, reasons, direct_eligible, bit_perfect, verdict/verification; не выводить сертификацию из одного requested Exclusive. Проверить согласованность с dock и lossy/неизвестной точностью. |
 | `crates/player-audio/src/engine.rs` | `PlaybackStatus`, `Engine::status`, `set_dsp` / `set_output_options`: requested/effective Exclusive и Direct, source/sample rate, external_decoder, output_format/output_bit_depth, underruns, очередь/границы форматов и реальный bypass. |
 | `crates/player-audio/src/output.rs` | `OutputOptions::validate`, `exclusive_formats`, `integer_pcm`: 16/24 valid bits, контейнеры, запрет молчаливого понижения точности в Direct. |
+| `crates/player-audio/src/output_policy.rs` | Shared whitelist/ranking, bounded rate fallback, CPAL I24 conversion tests и читаемая диагностика HRESULT. |
 | `crates/player-audio/src/output/wasapi.rs` | Реальное открытие WASAPI Exclusive, negotiation, event-driven stream, MMCSS, передача integer/float формата и ошибок в engine; приёмка на устройстве Windows обязательна. |
 | `crates/player-audio/src/output/macos.rs` | CoreAudio/Hog ownership и physical format; сверить общую диагностику для macOS, не переносить доказательства Windows на CoreAudio. |
 | `crates/player-audio/src/decoder.rs`, `crates/player-audio/src/region.rs`, `crates/player-audio/src/mp4_trim.rs` | Нативный декодер, rate/bit depth, float32 PCM, границы CUE и delay/padding. Потери точности и декодирование lossy не маскировать статусом вывода. |
@@ -112,10 +161,14 @@ if ($actual -ine $expected) { throw 'SHA-256 mismatch' }
 | `frontend/js/audio.js` | Signal Path stages/reasons/verification, кнопка Direct, loudness scan/write/undo. |
 | `frontend/js/app.js` | `updatePlayback`: dock Bit-Perfect ACTIVE строится отдельно от `signal.rs`; сверить критерии, включая source/effective rate, codec, valid bits и unknown precision. |
 | `frontend/js/eq.js`, `frontend/js/preferences.js`, `frontend/js/bridge.js` | RG mode/preamp/peak и output controls, IPC/периодическое обновление. Не подменять effective статус сохранёнными переключателями. |
-| `scripts/audio_ui.test.mjs`, `scripts/polish_ui.test.mjs`, `scripts/beta_ui.test.mjs` | Существующие проверки UI/контрактов; unit-тесты сигналов/DSP/вывода находятся в соответствующих Rust-модулях. Запускать полную проверку только в CI. |
+| `scripts/*_ui.test.mjs`, `scripts/beta2_browser_smoke.mjs` | 20 Node tests; отдельный Playwright smoke проверяет настоящие DOM/CSS/Canvas с fixture IPC. Browser module/output задаются `PLAYWRIGHT_MODULE` / `BETA2_BROWSER_OUTPUT`. Полная Tauri/Windows-компиляция выполняется только в CI. |
 
 ## Что проверено локально и что остаётся
 
-Локальная проверка ограничена чтением Git/исходников, YAML parse (Ruby/Psych), разбором JSON/TOML, синтаксисом встроенных Python/Bash и изменённого JS, проверкой ссылок/`git diff --check`. Эти проверки не доказывают размер реального EXE/ZIP или работоспособность Windows. `cargo build`, `cargo test`, `npm build` и `tauri build` локально не запускались; target/ не создаётся, не удаляется и не пересобирается. Исходный CI blueprint не изменяется. Push, теги, Actions и релиз в этой задаче не выполняются.
+Локальные проверки: синтаксис всех frontend JS, ESLint recommended (empty catch разрешён), TypeScript `checkJs --strict --noEmit` для `beta2_model.js` / `library_model.js`, 20 Node unit tests; `cargo test -p player-audio --lib` — 38 PASS, `cargo test -p player-library --lib lyrics` — 6 PASS, отдельный sync integration test. Rustfmt и Clippy с `-D warnings` проверяют изменённые library/audio модули. Это не полный typecheck DOM-кода: проект на JavaScript, штатного TS pipeline нет. Tauri preferences serde/scale tests выполнятся в workspace CI, локально Tauri не собирался.
+
+Изолированный headless Chrome на macOS: 13 групп UI-проверок, без page errors; повторный 2-секундный synthetic замер — около 60 FPS во всех пяти активных режимах (120–121 кадр, погрешность границы окна), Canvas draw p95 около 0,2 ms; Off — 0 кадров, reduced motion — 5 кадров за 1,25 с. Более ранний прогон давал 52–60 FPS: краткий synthetic прогон не обещает постоянных 60 FPS или определённого CPU на Windows. Снимки проверены локально; общий Windows render/CPU, нативная компиляция WASAPI, фактическое звучание TE-C, исходный seekbar artifact и цифровой loopback остаются PENDING.
+
+Все новые Cargo artifacts, временные зависимости frontend-проверок и browser profile направлены во временный каталог задачи. Корневой `target/` не очищался и не пересобирался. Тяжёлые release/Tauri/Windows cross-build не запускались. Публичные tracked sources/docs/examples просканированы на личные строки; игнорируемые локальные профили/SDK/cache не редактировались. Исходный CI blueprint не изменён. Push, теги, Actions и релиз не выполнялись.
 
 Блокеры публикации: успешный облачный CI, фактический ZIP ≤80 MiB с совпавшим SHA-256, приёмка Windows 11/Evergreen Zw3LYY, отсутствие ложных заявлений о bit-perfect. Итог тестера: дата ___; run/commit ___; ZIP bytes ___; SHA-256 ___; WebView2 ___; DAC/driver ___; PASS/FAIL по таблицам ___; замечания без секретов ___.

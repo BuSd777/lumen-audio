@@ -8,7 +8,7 @@ Rust-плеер для Windows и macOS: CoreAudio / WASAPI Exclusive, факт�
 - Last.fm / ListenBrainz: очередь, подтверждения по каждому сервису, retry.
 - Auto-Organize: обязательный dry-run, постоянный журнал и проверяемый Undo с .lrc.
 - Duplicate Finder: SHA-256 + метаданные / длительность, без удаления.
-- Device Sync: Pixel 7a / POCO F1 / папка, dry-run, оригиналы + относительный M3U8, проверка копий и конфликтов.
+- Device Sync: Android / Hi-Fi-DAP / папка, dry-run, оригиналы + относительный M3U8, проверка копий и конфликтов.
 - HTTP / JSON пульт с Bearer-токеном, выключен по умолчанию; LAN включается отдельно.
 - Рабочие вкладки библиотеки / плейлистов, сохранённые поиск и фильтры.
 - Сохранены бета-исправления Mini, Lyrics, альбомов, настроек, Compact / Wide и Portable.

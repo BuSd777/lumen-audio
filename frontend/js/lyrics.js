@@ -1,3 +1,4 @@
+import {activeWord} from './beta2_model.js';
 import {invoke} from './bridge.js';
 import {escape as esc} from './icons.js';
 import {activeLine} from './library_model.js';
@@ -13,7 +14,7 @@ export class LyricsViews {
   try{
    const lyrics=await this.requests.get(track.id);
    if(!container.isConnected||this.tokens.get(container)!==token)return;
-   container.innerHTML='<div class="lyrics-source">'+esc(lyrics.source)+(lyrics.synchronized?' · синхронный текст':'')+'</div>'+(lyrics.synchronized?lyrics.lines.map((line,i)=>'<button class="lyric-line" data-line="'+i+'" data-at="'+line.at_ms+'" title="Перейти к '+(line.at_ms/1000).toFixed(1)+' с">'+(line.words?.length?line.words.map(w=>'<span class="lyric-word" data-word-at="'+w.at_ms+'">'+esc(w.text)+'</span>').join(''):esc(line.text||'…'))+'</button>').join(''):'<p class="lyrics-message">'+esc(lyrics.plain||'Добавьте .lrc рядом с аудиофайлом или найдите текст онлайн.')+'</p><button class="pill compact" data-lyrics-search>Найти в LRCLIB</button>');
+   container.innerHTML='<div class="lyrics-source">'+esc(lyrics.source)+(lyrics.synchronized?' · синхронный текст':'')+'</div>'+'<div class="lyrics-flow">'+(lyrics.synchronized?lyrics.lines.map((line,i)=>'<button class="lyric-line" data-line="'+i+'" data-at="'+line.at_ms+'" title="Перейти к '+(line.at_ms/1000).toFixed(1)+' с">'+(line.words?.length?line.words.map(w=>'<span class="lyric-word" data-word-at="'+w.at_ms+'">'+esc(w.text)+'</span>').join(''):esc(line.text||'…'))+'</button>').join(''):'<p class="lyrics-message">'+esc(lyrics.plain||'Добавьте .lrc рядом с аудиофайлом или найдите текст онлайн.')+'</p><button class="pill compact" data-lyrics-search>Найти в LRCLIB</button>')+'</div>';
    container.querySelectorAll('button[data-at]').forEach(b=>b.onclick=()=>this.context.run(()=>invoke('seek',{position:Number(b.dataset.at)/1000})));
    container.querySelector('[data-lyrics-search]')?.addEventListener('click',()=>this.context.run(async()=>{
     const preferences={...this.context.state.preferences,online_lyrics:true};
@@ -27,13 +28,21 @@ export class LyricsViews {
    if(!container.isConnected){this.views.delete(container);continue;}
    if(!lyrics.synchronized||container.hidden||!container.clientHeight)continue;
    const active=activeLine(lyrics.lines,position),height=container.clientHeight,width=container.clientWidth;
-   const words=[...container.querySelectorAll('[data-line="'+active+'"] .lyric-word')],at=Math.round(position*1000);let word=-1;words.forEach((n,i)=>{if(Number(n.dataset.wordAt)<=at)word=i;});words.forEach((n,i)=>{n.classList.toggle('is-active',i===word);n.classList.toggle('is-sung',i<word);});
+   const words=[...container.querySelectorAll('[data-line="'+active+'"] .lyric-word')],at=Math.round(position*1000);const word=activeWord(lyrics.lines[active]?.words||[],at/1000);words.forEach((n,i)=>{n.classList.toggle('is-active',i===word);n.classList.toggle('is-sung',i<word);});
    if(active===lyrics.active&&height===lyrics.height&&width===lyrics.width)continue;
    lyrics.active=active;lyrics.height=height;lyrics.width=width;
    container.querySelectorAll('[data-line]').forEach(n=>{const current=Number(n.dataset.line)===active;n.classList.toggle('is-current',current);n.classList.toggle('is-near',Math.abs(Number(n.dataset.line)-active)<=2);if(current){n.setAttribute('aria-current','true');
-    const lineRect=n.getBoundingClientRect(),panelRect=container.getBoundingClientRect();
-    const top=container.scrollTop+lineRect.top-panelRect.top-container.clientTop-container.clientHeight/2+lineRect.height/2;
-    container.scrollTo({top:Math.max(0,top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    const flow=container.querySelector('.lyrics-flow');
+    if(flow){
+     // Move the native scrollbar immediately, then animate the inverse offset.
+     // This keeps every line reachable by wheel, touch and keyboard while paused.
+     const oldScroll=container.scrollTop,shift=new DOMMatrixReadOnly(getComputedStyle(flow).transform).m42;
+     flow.style.transition='none';flow.style.transform='none';
+     container.scrollTop=Math.max(0,flow.offsetTop+n.offsetTop-container.clientHeight/2+n.offsetHeight/2);
+     flow.style.transform='translateY('+(shift+container.scrollTop-oldScroll)+'px)';
+     void flow.offsetHeight;
+     flow.style.transition='';flow.style.transform='translateY(0)';
+    }
    }else n.removeAttribute('aria-current');});
   }
  }

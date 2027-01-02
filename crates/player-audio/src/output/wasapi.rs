@@ -54,11 +54,15 @@ impl ExclusiveStream {
                     let _com = Com;
                     let enumerator = DeviceEnumerator::new()?;
                     let device = match id {
-                        Some(id) => enumerator.get_device(&id)?,
-                        None => enumerator.get_default_device(&Direction::Render)?,
-                    };
-                    let mut client = device.get_iaudioclient()?;
+                        Some(id) => enumerator.get_device(&id),
+                        None => enumerator.get_default_device(&Direction::Render),
+                    }
+                    .context("Endpoint: selected output device")?;
+                    let mut client = device
+                        .get_iaudioclient()
+                        .context("Endpoint: IAudioClient activation")?;
                     let mut chosen = None;
+                    let mut last_rejection = None;
                     for (store, valid, integer) in super::exclusive_formats(bits, direct) {
                         let kind = if integer {
                             SampleType::Int
@@ -66,7 +70,13 @@ impl ExclusiveStream {
                             SampleType::Float
                         };
                         let format = WaveFormat::new(store, valid, &kind, rate as usize, 2, None);
-                        if let Ok(format) = client.is_supported_exclusive_with_quirks(&format) {
+                        let supported = client.is_supported_exclusive_with_quirks(&format);
+                        if let Err(error) = &supported {
+                            last_rejection = Some(format!(
+                                "IsFormatSupported ({valid}/{store} bit, {rate} Hz): {error}"
+                            ));
+                        }
+                        if let Ok(format) = supported {
                             let store = usize::from(format.get_bitspersample());
                             let valid = usize::from(format.get_validbitspersample());
                             let kind = format.get_subformat()?;
@@ -79,20 +89,27 @@ impl ExclusiveStream {
                             break;
                         }
                     }
-                    let (format, store, valid, kind) =
-                        chosen.context("Device rejected native integer/float source format")?;
+                    let (format, store, valid, kind) = chosen.with_context(|| {
+                        last_rejection.unwrap_or_else(|| {
+                            "Device rejected native integer/float source format".into()
+                        })
+                    })?;
                     let (default_period, min_period) = client.get_device_period()?;
                     let period = client.calculate_aligned_period_near(
                         default_period.max(min_period).max(100_000),
                         Some(128),
                         &format,
                     )?;
-                    client.initialize_client(
-                        &format,
-                        &Direction::Render,
-                        &StreamMode::EventsExclusive { period_hns: period },
-                    )?;
-                    let event = client.set_get_eventhandle()?;
+                    client
+                        .initialize_client(
+                            &format,
+                            &Direction::Render,
+                            &StreamMode::EventsExclusive { period_hns: period },
+                        )
+                        .context("IAudioClient::Initialize (event-driven Exclusive)")?;
+                    let event = client
+                        .set_get_eventhandle()
+                        .context("IAudioClient::SetEventHandle")?;
                     let frames = client.get_buffer_size()? as usize;
                     ensure!(
                         frames > 0 && frames <= rate as usize * 2,
@@ -106,9 +123,10 @@ impl ExclusiveStream {
                         }
                     }
                     let mut task = 0;
-                    let mmcss = Mmcss(unsafe {
-                        AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut task)
-                    }?);
+                    let mmcss = Mmcss(
+                        unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut task) }
+                            .context("MMCSS: AvSetMmThreadCharacteristicsW(Pro Audio)")?,
+                    );
                     unsafe { AvSetMmThreadPriority(mmcss.0, AVRT_PRIORITY_CRITICAL) }?;
                     let bytes = store / 8;
                     let mut buffer = vec![0_u8; frames * 2 * bytes];
@@ -145,7 +163,7 @@ impl ExclusiveStream {
                     playback
                 })();
                 if let Err(e) = result {
-                    let message = format!("{e:#}");
+                    let message = crate::output_policy::negotiation_error(&format!("{e:#}"));
                     if ready_tx.send(Err(message.clone())).is_err() {
                         on_error(message);
                     }
@@ -162,8 +180,22 @@ impl ExclusiveStream {
             result => {
                 running.store(false, Ordering::Release);
                 drop(tx);
-                let _ = thread.join();
-                anyhow::bail!("WASAPI exclusive negotiation: {result:?}")
+                // Flatten the nested Result; Debug exposed Ok(Err(...)) to users.
+                let message = match result {
+                    Ok(Err(message)) => message,
+                    Err(mpsc::RecvTimeoutError::Timeout) => {
+                        "WASAPI Exclusive: negotiation timed out (10 s)".into()
+                    }
+                    Err(mpsc::RecvTimeoutError::Disconnected) => {
+                        "WASAPI Exclusive: negotiation worker disconnected".into()
+                    }
+                    Ok(Ok(_)) => unreachable!(),
+                };
+                if thread.is_finished() {
+                    let _ = thread.join();
+                }
+                // A stuck driver cannot be joined with an unbounded UI wait.
+                anyhow::bail!("{message}")
             }
         }
     }

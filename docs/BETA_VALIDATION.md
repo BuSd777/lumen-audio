@@ -55,30 +55,30 @@ MSVC check без default features проверяет Windows-ветви без 
 Все команды — из единственного рабочего каталога. `[profile.dev] debug = 0, incremental = false` сохранён.
 
 ```sh
-cd /Users/ila/Dev/liquid-player && cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings
-cd /Users/ila/Dev/liquid-player && mkdir -p .runtime/tmp && TMPDIR=/Users/ila/Dev/liquid-player/.runtime/tmp cargo test --workspace --all-targets --locked && cargo test --workspace --doc --locked
-cd /Users/ila/Dev/liquid-player && node --test scripts/audio_ui.test.mjs scripts/beta_ui.test.mjs && python3 scripts/test_portable.py
-cd /Users/ila/Dev/liquid-player && RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc cargo check --workspace --all-targets --target x86_64-pc-windows-msvc --no-default-features --locked
-cd /Users/ila/Dev/liquid-player && RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc --no-default-features --locked -- -D warnings
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets --locked -- -D warnings
+mkdir -p .runtime/tmp && TMPDIR="$PWD/.runtime/tmp" cargo test --workspace --all-targets --locked && cargo test --workspace --doc --locked
+node --test scripts/audio_ui.test.mjs scripts/beta_ui.test.mjs && python3 scripts/test_portable.py
+RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc cargo check --workspace --all-targets --target x86_64-pc-windows-msvc --no-default-features --locked
+RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc cargo clippy --workspace --all-targets --target x86_64-pc-windows-msvc --no-default-features --locked -- -D warnings
 ```
 
 Каждый GUI-прогон имеет собственный жёсткий таймаут внутри harness:
 
 ```sh
-cd /Users/ila/Dev/liquid-player && cargo build -p lumen-audio --locked && python3 scripts/run_native_smoke.py beta && python3 scripts/run_native_smoke.py audio && python3 scripts/run_native_smoke.py regression
-cd /Users/ila/Dev/liquid-player && cargo build -p player-audio --example audio_acceptance --locked && python3 -c "import subprocess; subprocess.run(['target/debug/examples/audio_acceptance', '--local-only'], check=True, timeout=60)"
+cargo build -p lumen-audio --locked && python3 scripts/run_native_smoke.py beta && python3 scripts/run_native_smoke.py audio && python3 scripts/run_native_smoke.py regression
+cargo build -p player-audio --example audio_acceptance --locked && python3 -c "import subprocess; subprocess.run(['target/debug/examples/audio_acceptance', '--local-only'], check=True, timeout=60)"
 ```
 
 Выполненная release-сборка на Mac с подготовленными cargo-xwin, LLVM/lld и MSVC SDK:
 
 ```sh
-cd /Users/ila/Dev/liquid-player && XWIN_CACHE_DIR=/Users/ila/Dev/liquid-player/.tools/xwin-sdk RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc PATH=/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:$PATH .tools/cargo-xwin/bin/cargo-xwin build -p lumen-audio --release --target x86_64-pc-windows-msvc --xwin-arch x86_64 --locked
+XWIN_CACHE_DIR="$PWD/.tools/xwin-sdk" RC_x86_64_pc_windows_msvc=/opt/homebrew/opt/llvm/bin/llvm-rc PATH=/opt/homebrew/opt/llvm/bin:/opt/homebrew/opt/lld/bin:$PATH .tools/cargo-xwin/bin/cargo-xwin build -p lumen-audio --release --target x86_64-pc-windows-msvc --xwin-arch x86_64 --locked
 ```
 
 `download_webview2.py` получает CAB с официальной страницы Microsoft, возобновляет HTTP Range download и проверяет длину/CAB перед распаковкой. Упаковщик не перезаписывает ZIP; для повторения используется новое имя:
 
 ```sh
-cd /Users/ila/Dev/liquid-player && python3 scripts/package_portable.py --exe target/x86_64-pc-windows-msvc/release/lumen-audio.exe --webview2 .tools/webview2-complete/unpacked/Microsoft.WebView2.FixedVersionRuntime.159.0.4402.78.x64 --output dist-windows/Lumen-Audio-0.1.0-windows-x64-portable-rebuild.zip
+python3 scripts/package_portable.py --exe target/x86_64-pc-windows-msvc/release/lumen-audio.exe --webview2 .tools/webview2-complete/unpacked/Microsoft.WebView2.FixedVersionRuntime.159.0.4402.78.x64 --output dist-windows/Lumen-Audio-0.1.0-windows-x64-portable-rebuild.zip
 ```
 
 ## Снимки

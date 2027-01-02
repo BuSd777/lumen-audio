@@ -2,6 +2,12 @@ use rustfft::{Fft, FftPlanner, num_complex::Complex};
 use std::sync::Arc;
 pub const FFT_SIZE: usize = 2048;
 pub const BINS: usize = 96;
+pub const WAVE_SAMPLES: usize = 256;
+#[derive(serde::Serialize, Clone)]
+pub struct VisualizerSignal {
+    pub waveform: Vec<f32>,
+    pub vu_peak: [f32; 2],
+}
 pub struct Spectrum {
     fft: Arc<dyn Fft<f32>>,
     buffer: Vec<Complex<f32>>,
@@ -29,6 +35,12 @@ impl Spectrum {
     pub fn push(&mut self, sample: f32) {
         self.history[self.cursor] = sample;
         self.cursor = (self.cursor + 1) % FFT_SIZE;
+    }
+    // Latest contiguous PCM samples, without FFT reconstruction or decimation.
+    pub fn waveform(&self) -> [f32; WAVE_SAMPLES] {
+        std::array::from_fn(|i| {
+            self.history[(self.cursor + FFT_SIZE - WAVE_SAMPLES + i) % FFT_SIZE]
+        })
     }
     pub fn analyze(&mut self, rate: u32) -> [f32; BINS] {
         for i in 0..FFT_SIZE {
@@ -59,6 +71,22 @@ impl Spectrum {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn waveform_preserves_signed_pcm_and_ring_order() {
+        let mut spectrum = Spectrum::new();
+        assert_eq!(spectrum.waveform(), [0.; WAVE_SAMPLES]);
+        for i in 0..FFT_SIZE + 73 {
+            spectrum.push((i as f32 - FFT_SIZE as f32) / FFT_SIZE as f32);
+        }
+        let wave = spectrum.waveform();
+        for (i, sample) in wave.iter().enumerate() {
+            assert_eq!(
+                *sample,
+                (73. - WAVE_SAMPLES as f32 + i as f32) / FFT_SIZE as f32
+            );
+        }
+        assert!(wave[0] < 0. && wave[WAVE_SAMPLES - 1] > 0.);
+    }
     #[test]
     fn fft_finds_test_tone() {
         let mut fft = Spectrum::new();

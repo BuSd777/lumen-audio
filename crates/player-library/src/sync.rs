@@ -66,7 +66,7 @@ fn safe_destination(root: &Path, relative: &Path) -> Result<PathBuf> {
 }
 pub fn preview(tracks: &[Track], root: &Path, name: &str, profile: &str) -> Result<SyncPlan> {
     ensure!(
-        matches!(profile, "pixel7a" | "poco_f1" | "folder"),
+        matches!(profile, "android" | "dap" | "folder"),
         "Unknown device profile"
     );
     ensure!(

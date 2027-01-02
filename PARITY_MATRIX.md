@@ -168,7 +168,7 @@ PY
 | G05 | CD ripping / secure verification | 0 | 0 | В2: отдельный путь, не импорт WAV |
 | G06 | CD burning | 0 | 0 | В2: отсутствует |
 | G07 | Audio converter / encoding presets | 0 | 1 | В2: очередь WAV16/24, FLAC16/24, Opus, Vorbis; MP3/AAC через явный локальный ffmpeg, шаблоны, RG/DSP, теги/обложки, cancel, no-clobber; один трек рендерится в память |
-| G08 | Sync/transcode на устройства / playlists | 0 | 0.5 | В3: dry-run → оригиналы + relative M3U8, SHA-256, idempotent copy/update owned files; Pixel 7a / POCO F1 / folder. Без MTP/device DB, удаления и транскодирования |
+| G08 | Sync/transcode на устройства / playlists | 0 | 0.5 | В3: dry-run → оригиналы + relative M3U8, SHA-256, idempotent copy/update owned files; Android / Hi-Fi-DAP / folder. Без MTP/device DB, удаления и транскодирования |
 | G09 | iPod/iPhone integration | 0 | 0 | В2: проприетарные коннекторы MusicBee не включены |
 | G10 | Internet radio / URL streams / HLS | 0 | 0.5 | В3: HTTP(S) / Icecast, M3U/PLS и избранное, native decode / bounded reads. Без HLS, ICY song titles и auto reconnect |
 | G11 | Podcast subscriptions / downloads | 0 | 1 | В3: RSS/Atom, подписки, ручной refresh, downloads и resume; UTF-8 / bounded HTTP, позиции сохраняются при обновлении и отписке |

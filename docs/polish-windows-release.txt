@@ -1,4 +1,4 @@
-   Compiling lumen-audio v0.2.0 (/Users/ila/Dev/liquid-player/src-tauri)
+   Compiling lumen-audio v0.2.0 (/path/to/liquid-player/src-tauri)
 warning: linker stderr: lld-link: Cannot use debug info for 'libcmt.lib(new_scalar_nothrow.obj)' [LNK4099]
          >>> failed to load reference 'D:\a\_work\1\s\binaries\amd64ret\lib\amd64\libcmt.amd64.pdb': No such file or directory
 

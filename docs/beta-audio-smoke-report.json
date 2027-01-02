@@ -86,16 +86,16 @@
     }
   ],
   "conversion": {
-    "destination": "/Users/ila/Dev/liquid-player/.runtime/audio-smoke-1798813898139101000/converted",
+    "destination": "/path/to/liquid-player/.runtime/audio-smoke-1798813898139101000/converted",
     "job": {
       "current": "Chapter three",
       "done": 3,
       "errors": [],
       "id": 1,
       "outputs": [
-        "/Users/ila/Dev/liquid-player/.runtime/audio-smoke-1798813898139101000/converted/01 - Chapter one.flac",
-        "/Users/ila/Dev/liquid-player/.runtime/audio-smoke-1798813898139101000/converted/02 - Chapter two.flac",
-        "/Users/ila/Dev/liquid-player/.runtime/audio-smoke-1798813898139101000/converted/03 - Chapter three.flac"
+        "/path/to/liquid-player/.runtime/audio-smoke-1798813898139101000/converted/01 - Chapter one.flac",
+        "/path/to/liquid-player/.runtime/audio-smoke-1798813898139101000/converted/02 - Chapter two.flac",
+        "/path/to/liquid-player/.runtime/audio-smoke-1798813898139101000/converted/03 - Chapter three.flac"
       ],
       "status": "completed",
       "total": 3
@@ -128,7 +128,7 @@
           "track_peak": 0.018
         },
         "id": 3,
-        "path": "/Users/ila/Dev/liquid-player/.runtime/audio-smoke-1798813898139101000/demo-signals/Afterlight/Reference signal.wav",
+        "path": "/path/to/liquid-player/.runtime/audio-smoke-1798813898139101000/demo-signals/Afterlight/Reference signal.wav",
         "stamp": {
           "hash": 12834801766208870000,
           "modified": 1798813900766985200,

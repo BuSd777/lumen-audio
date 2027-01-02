@@ -80,9 +80,10 @@ jobs:
           python-version: '3.13'
       - name: Rust formatting
         run: cargo fmt --all -- --check
-      - name: Interface and existing fixed-runtime packaging tests
+      - name: Interface syntax, behavior and fixed-runtime packaging tests
         timeout-minutes: 10
         run: |
+          for file in frontend/js/*.js; do node --check "$file"; done
           node --test scripts/*_ui.test.mjs
           python -B scripts/test_portable.py
       - name: Clippy

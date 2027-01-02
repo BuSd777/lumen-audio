@@ -171,7 +171,7 @@ fn device_sync_preview_apply_idempotence_ownership_and_stale_sources() {
     let mut lib = library(root.path());
     lib.scan(&source).unwrap();
     let tracks = lib.tracks("").unwrap();
-    let plan = sync::preview(&tracks, &device, "Test", "pixel7a").unwrap();
+    let plan = sync::preview(&tracks, &device, "Test", "android").unwrap();
     assert_eq!(plan.conflicts, 0);
     assert!(!device.join("Lumen Sync").exists());
     let report = sync::apply(&plan).unwrap();
@@ -180,7 +180,7 @@ fn device_sync_preview_apply_idempotence_ownership_and_stale_sources() {
     let playlist = fs::read_to_string(device.join("Lumen Sync/Test.m3u8")).unwrap();
     assert!(playlist.contains("Music/Test Signals/Fixture/00 - Tone.wav"));
     assert!(!playlist.contains(source.to_str().unwrap()));
-    let plan = sync::preview(&tracks, &device, "Test", "poco_f1").unwrap();
+    let plan = sync::preview(&tracks, &device, "Test", "dap").unwrap();
     assert!(plan.items.iter().all(|i| i.action == "unchanged"));
     assert_eq!(sync::apply(&plan).unwrap().unchanged, 2);
     let dest = device.join("Lumen Sync").join(&plan.items[0].relative);

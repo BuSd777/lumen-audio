@@ -498,6 +498,12 @@ fn start_events(app: tauri::AppHandle) {
             let state = app.state::<AppState>();
             if state.engine.status().playing {
                 let _ = app.emit("spectrum", state.engine.spectrum());
+                if matches!(
+                    state.preferences.lock().unwrap().appearance.spectrum_mode,
+                    Some(parity::SpectrumMode::Wave | parity::SpectrumMode::Vu)
+                ) {
+                    let _ = app.emit("visualizer-signal", state.engine.visualizer_signal());
+                }
             }
             if tick % 15 == 0 {
                 let status = state.engine.status();
@@ -663,6 +669,8 @@ fn main() {
             mini::mini_ready,
             mini::restore_player,
             parity::set_preferences,
+            parity::set_spectrum_mode,
+            parity::set_font_preferences,
             parity::smart_preview,
             parity::save_smart_playlist,
             parity::rate_track,

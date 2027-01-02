@@ -10,14 +10,14 @@ button,input,select,textarea{font-family:inherit}
 .lyrics-panel,.context-lyrics,.context-lyrics-section{border:0;box-shadow:none;background:transparent}
 .lyrics-panel,.context-lyrics{font-family:var(--font-lyrics);mask-image:linear-gradient(transparent,#000 12%,#000 86%,transparent);padding-block:20px;scroll-padding-block:24px;scrollbar-width:none}
 .lyrics-panel::-webkit-scrollbar,.context-lyrics::-webkit-scrollbar{display:none;width:0;height:0}
-.lyric-line,.context-lyrics .lyric-line{font:inherit;font-size:17px;font-weight:500;line-height:1.6;color:#999da3;border:0;border-radius:0;background:transparent;box-shadow:none;padding:9px 0;opacity:.7;transition:color .35s,opacity .35s}
-.context-lyrics .lyric-line{font-size:14px}
+.lyric-line,.context-lyrics .lyric-line{font:inherit;font-size:calc(17px * var(--lyrics-font-scale,1));font-weight:500;line-height:1.6;color:#999da3;border:0;border-radius:0;background:transparent;box-shadow:none;padding:9px 0;opacity:.7;transition:color .35s,opacity .35s}
+.context-lyrics .lyric-line{font-size:calc(14px * var(--lyrics-font-scale,1))}
 .lyric-line.is-near{opacity:1;color:#b4b7bc}
 .lyric-line.is-current,.lyric-line.is-current:hover{color:#fff;background:transparent;box-shadow:none;font-weight:650;opacity:1}
 .lyric-line:hover{background:transparent;color:#d6d8db;opacity:1}
 .lyric-word{color:#999da3;transition:color .18s}
 .lyric-line.is-current .lyric-word.is-sung,.lyric-line.is-current .lyric-word.is-active{color:#fff}
 [data-theme=light] .lyric-line.is-current{text-shadow:0 1px 6px rgba(0,0,0,.65)}
-.font-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.font-actions [role=status]{font-size:12px;color:var(--muted)}
-.signal-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:18px 0}.signal-verification{font-size:11px;color:var(--muted);line-height:1.7}.signal-verdict.is-direct{color:var(--accent)}
+.font-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.font-actions [role=status]{font-size:calc(12px * var(--ui-font-scale,1));color:var(--muted)}
+.signal-actions{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:18px 0}.signal-verification{font-size:calc(11px * var(--ui-font-scale,1));color:var(--muted);line-height:1.7}.signal-verdict.is-direct{color:var(--accent)}
 .path-badge.bit-perfect-active{color:var(--accent);background:var(--selected)}

@@ -3,7 +3,7 @@ use crate::{
     dsp::{Dsp, DspSettings, ReplayGain, SharedDsp},
     output::OutputOptions,
     resample::GaplessResampler,
-    spectrum::{BINS, Spectrum},
+    spectrum::{BINS, Spectrum, VisualizerSignal, WAVE_SAMPLES},
 };
 use anyhow::{Context, Result, anyhow, ensure};
 use cpal::{
@@ -97,6 +97,7 @@ struct Shared {
     dsp: SharedDsp,
     settings: Mutex<DspSettings>,
     spectrum: [AtomicU32; BINS],
+    waveform: [AtomicU32; WAVE_SAMPLES],
     crossfade_ms: AtomicU32,
     exclusive_requested: AtomicBool,
     direct_requested: AtomicBool,
@@ -148,6 +149,7 @@ impl Engine {
             dsp: SharedDsp::default(),
             settings: Mutex::new(DspSettings::default()),
             spectrum: std::array::from_fn(|_| AtomicU32::new(0)),
+            waveform: std::array::from_fn(|_| AtomicU32::new(0)),
             crossfade_ms: AtomicU32::new(0),
             exclusive_requested: AtomicBool::new(false),
             direct_requested: AtomicBool::new(false),
@@ -259,6 +261,17 @@ impl Engine {
             .map(|a| f32::from_bits(a.load(Relaxed)))
             .collect()
     }
+    pub fn visualizer_signal(&self) -> VisualizerSignal {
+        VisualizerSignal {
+            waveform: self
+                .shared
+                .waveform
+                .iter()
+                .map(|a| f32::from_bits(a.load(Relaxed)))
+                .collect(),
+            vu_peak: std::array::from_fn(|i| f32::from_bits(self.shared.vu_peak[i].load(Relaxed))),
+        }
+    }
     pub fn status(&self) -> PlaybackStatus {
         let rate = self.shared.rate.load(Relaxed);
         PlaybackStatus {
@@ -340,7 +353,8 @@ fn open_stream(
             .context("Output device unavailable")?,
         None => host.default_output_device().context("No output device")?,
     };
-    let mut config = device.default_output_config()?;
+    let default_config = device.default_output_config()?;
+    let mut config = default_config;
     let requested = shared.target_rate.load(Relaxed);
     let requested = if shared.match_source_rate.load(Relaxed)
         || (shared.exclusive_requested.load(Relaxed) && requested == 0)
@@ -356,13 +370,6 @@ fn open_stream(
     } else {
         requested
     };
-    if requested != config.sample_rate()
-        && let Some(native) = device
-            .supported_output_configs()?
-            .find_map(|range| range.try_with_sample_rate(requested))
-    {
-        config = native;
-    }
     shared.exclusive.store(false, Release);
     *shared.output_notice.lock().unwrap() = shared_fallback.map(str::to_owned);
     *shared.backend.lock().unwrap() = if cfg!(target_os = "macos") {
@@ -443,10 +450,42 @@ fn open_stream(
             ));
         }
     }
+    // Select Shared only after Exclusive has had its chance. CPAL/WASAPI may
+    // enumerate U8 first: source bit depth is not an output SampleFormat.
+    // A successful native exclusive path does not depend on Shared capabilities.
+    #[cfg(target_os = "macos")]
+    let choose_shared = hog.is_none();
+    #[cfg(not(target_os = "macos"))]
+    let choose_shared = true;
+    if choose_shared {
+        use crate::output_policy::{Candidate, SampleKind, select_shared};
+        let ranges: Vec<_> = device.supported_output_configs()?.collect();
+        let mut candidates = vec![Candidate {
+            kind: SampleKind::from(default_config.sample_format()),
+            channels: default_config.channels(),
+            min_rate: default_config.sample_rate(),
+            max_rate: default_config.sample_rate(),
+        }];
+        candidates.extend(ranges.iter().map(|r| Candidate {
+            kind: SampleKind::from(r.sample_format()),
+            channels: r.channels(),
+            min_rate: r.min_sample_rate(),
+            max_rate: r.max_sample_rate(),
+        }));
+        let (index, rate) = select_shared(&candidates, requested, default_config.sample_rate())
+            .context("Устройство не предоставляет поддерживаемый Shared-формат F32/F64/I32/I24/I16; проверьте драйвер и выбранный выход")?;
+        config = if index == 0 {
+            default_config
+        } else {
+            ranges[index - 1]
+                .try_with_sample_rate(rate)
+                .context("Выбранная частота исчезла из capabilities устройства")?
+        };
+    }
     let rate = config.sample_rate();
     shared
         .output_bit_depth
-        .store((config.sample_format().sample_size() * 8) as u32, Release);
+        .store(config.sample_format().bits_per_sample(), Release);
     *shared.output_format.lock().unwrap() =
         format!("{} ch · {:?}", config.channels(), config.sample_format());
     let mut stream_config = config.config();
@@ -474,6 +513,9 @@ fn open_stream(
         }
         SampleFormat::I32 => {
             build_stream::<i32>(&device, stream_config, shared.clone(), consumer, meter)
+        }
+        SampleFormat::I24 => {
+            build_stream::<cpal::I24>(&device, stream_config, shared.clone(), consumer, meter)
         }
         other => Err(anyhow!("Unsupported device format: {other:?}")),
     }?;
@@ -1101,6 +1143,10 @@ fn run_worker(rx: Receiver<Command>, shared: Arc<Shared>) {
                                 }
                                 for (dst, value) in
                                     meters.spectrum.iter().zip(spectrum.analyze(rate))
+                                {
+                                    dst.store(value.to_bits(), Relaxed);
+                                }
+                                for (dst, value) in meters.waveform.iter().zip(spectrum.waveform())
                                 {
                                     dst.store(value.to_bits(), Relaxed);
                                 }

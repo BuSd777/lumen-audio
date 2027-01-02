@@ -10,7 +10,6 @@ const fields={genre:'Жанр',artist:'Артист',album:'Альбом',title:
 const textFields=new Set(['genre','artist','album','title','format']);
 const ops={eq:'равно',ne:'не равно',contains:'содержит',ge:'≥',le:'≤',gt:'>',lt:'<',missing:'отсутствует'};
 const options=(map,selected)=>Object.entries(map).map(([v,label])=>'<option value="'+v+'" '+(v===selected?'selected':'')+'>'+esc(label)+'</option>').join('');
-const emptyRule=()=>({kind:'all',rules:[]});
 
 export class Parity {
   constructor(context){

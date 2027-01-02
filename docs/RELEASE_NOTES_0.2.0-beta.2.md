@@ -10,14 +10,20 @@
 - Сохраните свою `data/` при обновлении, распаковывая новую версию отдельно. Не делитесь профилем с ключами подключений. Для Full обновляйте весь пакет вместе с WebView2/.
 - Audiophile-позиционирование явно отражено в README EN/RU, описаниях приложения и подписи в настройках аудио по просьбе Zw3LYY (Windows 11).
 - Новый облачный CI использует Rust cache, проверяет SHA-256 до upload и после download, отдельно проверяет размер/состав Lite. Windows Lite и macOS arm64 .app.zip/.dmg входят в стандартный черновик; Full — опция ручного прогона.
+- Исправлен выбор Shared-формата при смене частоты: U8 исключён, поддержаны F32/F64/I32/I24/I16. Согласование WASAPI Exclusive сохраняет исходную integer-точность; сообщения об ошибках показывают этап и HRESULT без вложенного Debug. Обязательна повторная приёмка 16/44.1, 24/48, 24/96 и 24/192 на Windows 11.
+- Раздельный масштаб шрифтов интерфейса и текстов песен 85–130%, шаг 5%, живое превью и выбор шрифта с его начертанием. Настройки сохраняются в профиле.
+- Постоянная кнопка «К альбомам» внутри прокрутки длинного альбома; «Назад», кликабельные альбом и исполнитель в «Сейчас играет». Поиск объединяет альбомы, исполнителей и треки.
+- Кнопка Bit-Perfect показывает включение, выключение или повтор после Shared fallback. Перед включением видна подсказка о программной громкости 100%.
+- Синхронные тексты используют плавный transform-переход и настоящие Enhanced LRC timestamps; повреждённая разметка остаётся построчной. Учитывается reduced motion.
+- Три универсальных профиля экспорта: Android, Hi-Fi / DAP, сменный диск / USB / папка. Шесть режимов визуализации: зеркальные столбики, FFT с peak-hold, осциллограмма, стерео VU, градиентный спектр и выключено; выбор сохраняется. Радио/подкасты и Last.fm скрыты по умолчанию и включаются в настройках.
 
-Аудиодвижок в beta.2 не изменён. **Bit-Perfect ACTIVE описывает фактический режим, а не цифровую сертификацию**; аппаратный loopback не выполнен, внутренний PCM — float32, сохранность PCM32 не гарантируется. Нет ASIO backend, DSD/DoP или новой поддержки аудиоформатов. Базовая версия в манифестах — 0.2.0, release tag — v0.2.0-beta.2; bundle identifier сохранён.
+**Bit-Perfect ACTIVE описывает фактический режим, а не цифровую сертификацию**; аппаратный loopback не выполнен, внутренний PCM — float32, сохранность PCM32 не гарантируется. Нет ASIO backend, DSD/DoP или новых декодеров. Базовая версия в манифестах — 0.2.0, release tag — v0.2.0-beta.2; bundle identifier сохранён.
 
 Пакеты пока не подписаны/не нотарифицированы. Полный тест-план для Zw3LYY и границы приёмки — [BETA2_CHECKLIST.md](BETA2_CHECKLIST.md). Этот текст предназначен для **черновика prerelease**; размер и совместимость принимаются по результатам CI и Windows 11.
 
 ## English
 
-**Lumen Audio is a Rust audiophile music player** with an inspectable Signal Path, WASAPI Exclusive / CoreAudio and ReplayGain. beta.2 changes packaging and product copy; the audio engine is unchanged.
+**Lumen Audio is a Rust audiophile music player** with an inspectable Signal Path, WASAPI Exclusive / CoreAudio and ReplayGain. beta.2 fixes Shared output format selection (including explicit 24-bit PCM), adds readable WASAPI errors, independent font scales, sticky album navigation, grouped search, accurate Enhanced LRC and six saved visualizer modes. Generic portable profiles replace personal device presets. Radio/podcasts and Last.fm are hidden by default and can be enabled in Settings. Windows hardware acceptance remains required, especially for 24/48 and 24/96 playback.
 
 Windows **Portable Lite** uses system **Evergreen WebView2 x64**. Verify the ZIP against `SHA256SUMS.txt`, extract the entire folder and run `Lumen-Audio-Portable.exe`. Keep `portable.flag` and `data/` beside the executable. Install the official runtime first if it is missing; Lite does not install it automatically. CI rejects Lite archives over **80 MiB**. Actual size and compatibility require the successful CI artifacts and tester acceptance.
 
