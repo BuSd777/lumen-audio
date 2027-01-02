@@ -448,7 +448,10 @@ fn convert_one(
             &stage,
             options.apply_dsp || options.replay_gain != ReplayGainMode::Off,
         )?;
-        fs::File::open(&stage)?.sync_all()?;
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&stage)?
+            .sync_all()?;
         // A hard link atomically refuses an existing destination on both platforms.
         fs::hard_link(&stage, &item.destination)
             .context("Publish output without replacing an existing file")?;

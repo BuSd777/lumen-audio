@@ -1,17 +1,13 @@
 //! Native Rust PCM/FLAC encoders; optional local ffmpeg is a separate opt-in.
 use anyhow::{Result, ensure};
 use flacenc::{component::BitRepr, error::Verify};
-use std::{
-    fs::{File, OpenOptions},
-    io::Write,
-    path::Path,
-};
+use std::{fs::OpenOptions, io::Write, path::Path};
 
 pub fn wav(path: &Path, rate: u32, bits: u8, pcm: &[[f32; 2]]) -> Result<()> {
     ensure!(matches!(bits, 16 | 24), "Choose 16 or 24 bit PCM");
     let file = OpenOptions::new().write(true).create_new(true).open(path)?;
     let mut writer = hound::WavWriter::new(
-        std::io::BufWriter::new(file),
+        std::io::BufWriter::new(&file),
         hound::WavSpec {
             channels: 2,
             sample_rate: rate,
@@ -24,7 +20,7 @@ pub fn wav(path: &Path, rate: u32, bits: u8, pcm: &[[f32; 2]]) -> Result<()> {
         writer.write_sample((f64::from(*v) * scale).round().clamp(-scale, scale - 1.) as i32)?;
     }
     writer.finalize()?;
-    File::open(path)?.sync_all()?;
+    file.sync_all()?;
     Ok(())
 }
 pub fn flac(path: &Path, rate: u32, bits: u8, pcm: &[[f32; 2]]) -> Result<()> {
@@ -64,8 +60,8 @@ pub fn opus(path: &Path, rate: u32, kbps: u32, pcm: &[[f32; 2]]) -> Result<()> {
     let mut encoder = opus_pure::OpusEncoder::new(48000, 2, opus_pure::Application::Audio)?;
     encoder.bitrate_bps = (kbps * 1000) as i32;
     let file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    encoder.encode_ogg(&interleaved, std::io::BufWriter::new(file))?;
-    File::open(path)?.sync_all()?;
+    let writer = encoder.encode_ogg(&interleaved, std::io::BufWriter::new(file))?;
+    writer.get_ref().sync_all()?;
     Ok(())
 }
 pub fn vorbis(path: &Path, rate: u32, kbps: u32, pcm: &[[f32; 2]]) -> Result<()> {

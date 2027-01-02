@@ -179,8 +179,11 @@ fn write_tag_transaction(path: &Path, tag: &Tag) -> Result<PathBuf> {
         tag.save_to_path(&stage, WriteOptions::default())?;
         // Reparse before touching the original; preserve filesystem permissions.
         lofty::read_from_path(&stage)?;
-        fs::set_permissions(&stage, path.metadata()?.permissions())?;
-        fs::File::open(&stage)?.sync_all()?;
+        {
+            let file = fs::OpenOptions::new().write(true).open(&stage)?;
+            fs::set_permissions(&stage, path.metadata()?.permissions())?;
+            file.sync_all()?;
+        }
         ensure!(!backup.exists(), "Backup collision");
         fs::rename(path, &backup)?;
         if let Err(e) = fs::rename(&stage, path) {
