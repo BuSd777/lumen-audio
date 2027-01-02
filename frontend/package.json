@@ -1,1 +1,8 @@
-{"private":true,"type":"module","scripts":{"test":"node --test ../scripts/*_ui.test.mjs"}}
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test ../scripts/*_ui.test.mjs"
+  },
+  "description": "Audiophile music player built with Rust / Аудиофильский плеер на Rust"
+}

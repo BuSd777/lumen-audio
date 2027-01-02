@@ -3,6 +3,7 @@ members = ["crates/player-audio", "crates/player-library", "src-tauri"]
 resolver = "2"
 
 [workspace.package]
+description = "Audiophile music player built with Rust / Аудиофильский плеер на Rust"
 version = "0.2.0"
 edition = "2024"
 license = "MIT"

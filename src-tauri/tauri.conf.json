@@ -8,7 +8,7 @@
     "macOSPrivateApi": true,
     "withGlobalTauri": true,
     "windows": [{
-      "create": false, "label": "main", "title": "Lumen Audio",
+      "create": false, "label": "main", "title": "Lumen Audio · Audiophile player",
       "width": 1240, "height": 820, "minWidth": 860, "minHeight": 640,
       "transparent": true, "decorations": true,
       "titleBarStyle": "Overlay", "hiddenTitle": true,
@@ -20,10 +20,11 @@
   },
   "bundle": {
     "active": true, "targets": "all",
-    "shortDescription": "Your music, in a different light",
+    "shortDescription": "Audiophile music player / Аудиофильский плеер",
+    "longDescription": "Lumen Audio is a Rust audiophile music player with a transparent Signal Path, WASAPI Exclusive, CoreAudio and ReplayGain. Аудиофильский плеер с прозрачным аудиотрактом. Bit-perfect status reports the effective output mode; hardware loopback certification is not claimed.",
     "category": "Music",
     "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
     "macOS": { "minimumSystemVersion": "12.0" },
-    "windows": { "nsis": { "displayLanguageSelector": true, "languages": ["Russian", "English"] } }
+    "windows": { "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true }, "nsis": { "displayLanguageSelector": true, "languages": ["Russian", "English"] } }
   }
 }

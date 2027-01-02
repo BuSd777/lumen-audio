@@ -1,0 +1,349 @@
+# Adapted from the read-only ci-blueprints/lumen-audio-ci.yml.
+# This replaces build.yml: keep only one release workflow.
+# Portable Lite uses the system Evergreen WebView2 runtime, not an embedded fixed runtime.
+name: Lumen Audio cloud CI
+
+'on':
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      full_bundle:
+        description: Also build Windows Full (fixed WebView2 ZIP + NSIS/MSI)
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  CARGO_NET_RETRY: '2'
+  CARGO_HTTP_TIMEOUT: '60'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  desktop:
+    name: Build and test ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            platform: windows-x64
+            bundles: nsis,msi
+          - os: macos-15
+            target: aarch64-apple-darwin
+            platform: macos-arm64
+            bundles: app,dmg
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      RUST_TARGET: ${{ matrix.target }}
+      BUNDLES: ${{ matrix.bundles }}
+      FULL_BUNDLE: ${{ github.event_name == 'workflow_dispatch' && inputs.full_bundle && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: '1.100.0'
+          components: rustfmt, clippy
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+          shared-key: lumen-cloud-v1-${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Interface and existing fixed-runtime packaging tests
+        timeout-minutes: 10
+        run: |
+          node --test scripts/*_ui.test.mjs
+          python -B scripts/test_portable.py
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked --target "$RUST_TARGET" -- -D warnings
+      - name: Rust tests and documentation tests
+        run: |
+          cargo test --workspace --all-targets --locked --target "$RUST_TARGET"
+          cargo test --workspace --doc --locked --target "$RUST_TARGET"
+      - name: Read and validate package version
+        id: package
+        env:
+          RELEASE_REF: ${{ github.ref_name }}
+          RELEASE_REF_TYPE: ${{ github.ref_type }}
+        run: |
+          python - <<'PY'
+          import json, os, re, tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path('Cargo.toml').read_text())['workspace']['package']['version']
+          if not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+', version):
+              raise SystemExit('Unsafe package version')
+          if json.loads(Path('src-tauri/tauri.conf.json').read_text())['version'] != version:
+              raise SystemExit('Cargo and Tauri versions must match')
+          package_version = version + '-beta.2'
+          if os.environ['RELEASE_REF_TYPE'] == 'tag':
+              tag = os.environ['RELEASE_REF']
+              if not tag.startswith('v'):
+                  raise SystemExit('Release tag must start with v')
+              package_version = tag[1:]
+          if not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+(?:-[0-9A-Za-z.-]+)?(?:[+][0-9A-Za-z.-]+)?', package_version):
+              raise SystemExit('Unsafe release version')
+          if package_version.split('-', 1)[0].split('+', 1)[0] != version:
+              raise SystemExit('Release tag does not match the application version')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              output.write(f'version={package_version}\n')
+          PY
+      - name: Build release application (Windows installers only when requested)
+        timeout-minutes: 40
+        run: |
+          if [[ "$RUNNER_OS" == Windows && "$FULL_BUNDLE" != true ]]; then
+            bundle_args=(--no-bundle)
+          else
+            bundle_args=(--bundles "$BUNDLES")
+          fi
+          npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --ci --target "$RUST_TARGET" "${bundle_args[@]}" -- --locked
+      - name: Collect only requested installers and disk images
+        if: runner.os == 'macOS' || env.FULL_BUNDLE == 'true'
+        run: |
+          python - <<'PY'
+          import os, shutil, sys
+          from pathlib import Path
+          root = Path(os.environ['CARGO_TARGET_DIR']) / os.environ['RUST_TARGET'] / 'release/bundle'
+          patterns = ('nsis/*.exe', 'msi/*.msi') if sys.platform == 'win32' else ('dmg/*.dmg',)
+          destination = Path('dist-full' if sys.platform == 'win32' else 'dist')
+          destination.mkdir(exist_ok=True)
+          for pattern in patterns:
+              files = list(root.glob(pattern))
+              if len(files) != 1:
+                  raise SystemExit(f'Expected exactly one {pattern}, found {len(files)}')
+              shutil.copy2(files[0], destination / files[0].name)
+          PY
+      - name: Package Windows Portable Lite from an explicit allowlist
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        env:
+          APP_VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          python - <<'PY'
+          import os, struct, zipfile
+          from pathlib import Path
+          version = os.environ['APP_VERSION']
+          executable = Path(os.environ['CARGO_TARGET_DIR']) / os.environ['RUST_TARGET'] / 'release/lumen-audio.exe'
+          with executable.open('rb') as source:
+              if source.read(2) != b'MZ':
+                  raise SystemExit('Not a PE executable')
+              source.seek(0x3c)
+              offset = struct.unpack('<I', source.read(4))[0]
+              source.seek(offset)
+              if source.read(6) != b'PE\0\0\x64\x86':
+                  raise SystemExit('Portable Lite requires an x64 PE executable')
+          prefix = f'Lumen-Audio-{version}-windows-x64-portable-lite'
+          Path('dist').mkdir(exist_ok=True)
+          output = Path('dist') / f'{prefix}.zip'
+          readme = (
+              'Lumen Audio Portable Lite — Audiophile player / Аудиофильский плеер\n\n'
+              'Requires the system Microsoft Evergreen WebView2 Runtime (x64).\n'
+              'Install it, if missing: https://developer.microsoft.com/microsoft-edge/webview2/\n'
+              'This Lite archive does not include a fixed WebView2 runtime or auto-install it.\n'
+              'If it is missing, install Evergreen and launch again, or use Portable Full offline.\n'
+              'Нужен системный Evergreen WebView2 x64. При его отсутствии установите его\n'
+              'и повторите запуск, либо используйте Portable Full с fixed runtime.\n'
+              'Extract to a writable folder and run Lumen-Audio-Portable.exe.\n'
+              'Keep portable.flag and data/ next to the executable.\n'
+              'Settings, library and WebView2 profile stay in data/. Preserve it on updates.\n'
+              'Music files remain at their original paths. The executable is unsigned.\n'
+          )
+          with zipfile.ZipFile(output, 'x', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+              archive.write(executable, f'{prefix}/Lumen-Audio-Portable.exe')
+              archive.write('LICENSE', f'{prefix}/LICENSE')
+              archive.writestr(f'{prefix}/portable.flag', 'Lumen Audio portable v1\n')
+              archive.writestr(f'{prefix}/data/', '')
+              archive.writestr(f'{prefix}/README.txt', readme)
+          expected = {f'{prefix}/{name}' for name in (
+              'Lumen-Audio-Portable.exe', 'LICENSE', 'portable.flag', 'data/', 'README.txt'
+          )}
+          with zipfile.ZipFile(output) as archive:
+              if (len(archive.infolist()) != len(expected) or set(archive.namelist()) != expected
+                      or archive.read(f'{prefix}/data/') or archive.testzip()):
+                  raise SystemExit('Portable Lite allowlist or ZIP CRC check failed')
+          if output.stat().st_size > 80 * 1024 * 1024:
+              raise SystemExit('Portable Lite exceeds 80 MiB; inspect executable dependencies')
+          print(f'{output.name}: {output.stat().st_size} bytes, {len(expected)} entries')
+          PY
+      - name: Package optional Windows Portable Full with fixed WebView2
+        if: runner.os == 'Windows' && env.FULL_BUNDLE == 'true'
+        timeout-minutes: 25
+        env:
+          APP_VERSION: ${{ steps.package.outputs.version }}
+          FIXED_RUNTIME_DIR: ${{ runner.temp }}/lumen-fixed-webview2
+        run: |
+          runtime="$(python -B scripts/download_webview2.py "$FIXED_RUNTIME_DIR")"
+          python -B scripts/package_portable.py \
+            --exe "$CARGO_TARGET_DIR/$RUST_TARGET/release/lumen-audio.exe" \
+            --webview2 "$runtime" --version "$APP_VERSION" \
+            --output "dist-full/Lumen-Audio-$APP_VERSION-windows-x64-portable-full.zip"
+      - name: Archive macOS application
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        env:
+          APP_VERSION: ${{ steps.package.outputs.version }}
+        run: ditto -c -k --sequesterRsrc --keepParent "target/$RUST_TARGET/release/bundle/macos/Lumen Audio.app" "dist/Lumen-Audio-$APP_VERSION-macos-arm64.app.zip"
+      - name: Generate and verify platform SHA256SUMS.txt before upload
+        run: |
+          python - <<'PY'
+          import hashlib, re
+          from pathlib import Path
+          roots = [Path('dist')]
+          if Path('dist-full').exists():
+              roots.append(Path('dist-full'))
+          for root in roots:
+              files = sorted(path for path in root.iterdir() if path.name != 'SHA256SUMS.txt')
+              if not files or any(not path.is_file() or path.is_symlink() for path in files):
+                  raise SystemExit(f'Unexpected or empty package directory: {root}')
+              lines = []
+              for path in files:
+                  with path.open('rb') as source:
+                      digest = hashlib.file_digest(source, 'sha256').hexdigest()
+                  lines.append(f'{digest}  {path.name}\n')
+              manifest = root / 'SHA256SUMS.txt'
+              manifest.write_text(''.join(lines), encoding='utf-8')
+              entries = manifest.read_text(encoding='utf-8').splitlines()
+              if len(entries) != len(files):
+                  raise SystemExit('Checksum manifest entry count mismatch')
+              for line, path in zip(entries, files, strict=True):
+                  expected, name = line.split('  ', 1)
+                  with path.open('rb') as source:
+                      actual = hashlib.file_digest(source, 'sha256').hexdigest()
+                  if not re.fullmatch('[0-9a-f]{64}', expected) or name != path.name or expected != actual:
+                      raise SystemExit(f'Checksum mismatch before upload: {path.name}')
+              print(f'{manifest}: verified {len(files)} packages')
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lumen-audio-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Upload optional Windows Full separately
+        if: runner.os == 'Windows' && env.FULL_BUNDLE == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: lumen-audio-windows-x64-full
+          path: dist-full/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  draft-release:
+    name: Assemble draft prerelease
+    needs: desktop
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: lumen-audio-*
+          path: release-assets
+      - name: Verify platform manifests and generate combined SHA256SUMS.txt
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, re, shutil, zipfile
+          from pathlib import Path
+          root = Path('dist')
+          root.mkdir()
+          lines = []
+          artifacts = sorted(Path('release-assets').iterdir())
+          if ({path.name for path in artifacts} != {'lumen-audio-windows-x64', 'lumen-audio-macos-arm64'}
+                  or not all(path.is_dir() for path in artifacts)):
+              raise SystemExit('Expected both platform artifacts')
+          for artifact in artifacts:
+              manifest = {}
+              for line in (artifact / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
+                  digest, name = line.split('  ', 1)
+                  if not re.fullmatch('[0-9a-f]{64}', digest) or Path(name).name != name or name in manifest:
+                      raise SystemExit('Invalid or duplicate checksum entry')
+                  manifest[name] = digest
+              files = sorted(path for path in artifact.iterdir() if path.name != 'SHA256SUMS.txt')
+              if set(manifest) != {path.name for path in files}:
+                  raise SystemExit('Artifact manifest does not match its payload')
+              for path in files:
+                  if not path.is_file() or path.is_symlink() or path.suffix not in {'.zip', '.dmg'} or (root / path.name).exists():
+                      raise SystemExit('Unexpected or duplicate release asset')
+                  with path.open('rb') as source:
+                      digest = hashlib.file_digest(source, 'sha256').hexdigest()
+                  if digest != manifest[path.name]:
+                      raise SystemExit(f'Checksum mismatch: {path.name}')
+                  if path.name.endswith('-portable-lite.zip'):
+                      if path.stat().st_size > 80 * 1024 * 1024:
+                          raise SystemExit('Downloaded Portable Lite exceeds 80 MiB')
+                      expected = {f'{path.stem}/{name}' for name in (
+                          'Lumen-Audio-Portable.exe', 'LICENSE', 'portable.flag', 'data/', 'README.txt'
+                      )}
+                      with zipfile.ZipFile(path) as archive:
+                          if (len(archive.infolist()) != len(expected) or set(archive.namelist()) != expected
+                                  or archive.read(f'{path.stem}/data/') or archive.testzip()):
+                              raise SystemExit('Downloaded Portable Lite layout or CRC check failed')
+                  shutil.copy2(path, root / path.name)
+                  lines.append(f'{digest}  {path.name}\n')
+          for suffix in ('-portable-lite.zip', '.dmg', '.app.zip'):
+              if not any(path.name.endswith(suffix) for path in root.iterdir()):
+                  raise SystemExit(f'Missing release package: {suffix}')
+          (root / 'SHA256SUMS.txt').write_text(''.join(sorted(lines, key=lambda line: line.split('  ', 1)[1])), encoding='utf-8')
+          PY
+      - name: Create or update only a draft prerelease
+        timeout-minutes: 5
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GH_PROMPT_DISABLED: '1'
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            state=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')
+            if [[ "$state" != true ]]; then
+              echo 'Existing release is published; refusing to modify it.' >&2
+              exit 1
+            fi
+            gh release edit "$RELEASE_TAG" --draft --prerelease \
+              --title "Lumen Audio $RELEASE_TAG · Audiophile player" \
+              --notes-file docs/RELEASE_NOTES_0.2.0-beta.2.md
+            gh release upload "$RELEASE_TAG" dist/* --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/* --verify-tag --draft --prerelease \
+              --title "Lumen Audio $RELEASE_TAG · Audiophile player" \
+              --notes-file docs/RELEASE_NOTES_0.2.0-beta.2.md
+          fi

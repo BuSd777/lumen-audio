@@ -1,28 +1,40 @@
 # Lumen Audio
 
-**Аудиофильский плеер на Rust: ваша коллекция, прозрачный аудиотракт и Liquid Glass без перегруженных настроек.**
+**Audiophile music player / Аудиофильский плеер на Rust.**
+
+Ваша коллекция, прозрачный аудиотракт и Liquid Glass без перегруженных настроек.
 
 Звук декодируется и обрабатывается в Rust независимо от WebView. CoreAudio, WASAPI Exclusive, фактический Signal Path, Parametric / AutoEQ и EBU R128 помогают понимать, что происходит между файлом и устройством.
 
-Версия приложения — **0.2.0**, первый выпуск этой волны — **v0.2.0-beta.1**. [Релизы и загрузки](https://github.com/rileysh-dev/lumen-audio/releases) · [Actions](https://github.com/rileysh-dev/lumen-audio/actions) · [Матрица MusicBee](PARITY_MATRIX.md) · [Финальные проверки и скриншоты](docs/POLISH_VALIDATION.md).
+Опубликован **v0.2.0-beta.1**; эта ветка готовит **v0.2.0-beta.2**. Базовая версия приложения остаётся **0.2.0**, канал beta.2 указан в имени пакета и release tag. [Релизы и загрузки](https://github.com/rileysh-dev/lumen-audio/releases) · [Actions](https://github.com/rileysh-dev/lumen-audio/actions) · [Матрица MusicBee](PARITY_MATRIX.md) · [Финальные проверки и скриншоты](docs/POLISH_VALIDATION.md).
+
+## English
+
+Lumen Audio is an **audiophile music player** for Windows and macOS, built with Rust. Audio decoding and processing run independently of the WebView UI. Inspect the actual Signal Path, WASAPI Exclusive / CoreAudio output, DSP and ReplayGain; the bit-perfect indicator describes the effective mode, without claiming hardware loopback certification.
+
+**Preparing v0.2.0-beta.2:** Windows **Portable Lite** uses the system **Microsoft Evergreen WebView2 Runtime (x64)**. Download `Lumen-Audio-0.2.0-beta.2-windows-x64-portable-lite.zip` and `SHA256SUMS.txt` from the same release, verify the SHA-256, extract the entire folder to a writable location and run `Lumen-Audio-Portable.exe`. Keep `portable.flag` and `data/` beside it. If Evergreen is missing, install the official runtime and retry; Lite does not install it automatically. Portable Full with a fixed runtime, plus NSIS/MSI installers, is an optional manual CI build (`full_bundle=true`) and is uploaded separately.
+
+CI rejects a Lite ZIP larger than **80 MiB (83,886,080 bytes)**. The actual beta.2 size and Windows 11 results remain pending CI and tester acceptance. Preserve your own `data/` when updating; never share it. See the [beta.2 checklist](docs/BETA2_CHECKLIST.md) and [release notes](docs/RELEASE_NOTES_0.2.0-beta.2.md).
 
 ## Скачать и запустить
 
-### Windows Portable ZIP
+### Windows Portable Lite ZIP · beta.2
 
-1. Скачайте **Lumen-Audio-0.2.0-windows-x64-portable.zip** из Assets релиза.
-2. Распакуйте **всю папку** в доступное для записи место.
-3. Запустите **Lumen-Audio-Portable.exe**. Установка и права администратора не нужны.
+1. После публикации beta.2 скачайте **Lumen-Audio-0.2.0-beta.2-windows-x64-portable-lite.zip** и **SHA256SUMS.txt** из одного релиза. Сверьте SHA-256 по [инструкции](docs/BETA2_CHECKLIST.md#размер-и-sha-256).
+2. Нужен системный **Microsoft Evergreen WebView2 Runtime x64**. Если его нет, установите [официальный runtime Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) и повторите запуск. Lite не устанавливает runtime автоматически.
+3. Распакуйте **всю папку** в доступное для записи место и запустите **Lumen-Audio-Portable.exe**. Сам плеер не требует установки.
 
-Рядом должны оставаться **portable.flag**, **WebView2/** и **data/**. Включён **fixed Microsoft WebView2**, отдельная установка runtime для Portable не требуется. Медиатека, настройки, DSP, профили EQ, подписки, позиции эпизодов, очередь скробблинга, журнал Undo, кэш, логи и профиль WebView остаются в **./data/**. Недоступный для записи каталог вызывает ошибку без молчаливого fallback в AppData.
+В Lite входят только **Lumen-Audio-Portable.exe**, **LICENSE**, **README.txt**, **portable.flag** и пустая **data/**. Fixed WebView2 в архив не включён; CI останавливается при размере ZIP **больше 80 MiB**. Фактический размер beta.2 появится после облачной сборки. Без соседнего fixed runtime существующий код запуска использует системный WebView2.
 
-Для обновления закройте приложение, распакуйте новую версию отдельно и перенесите свою data/. Исходная музыка остаётся по выбранным путям; они должны быть доступны. **Не передавайте свою data/ другим людям:** там могут быть ключи подключений. Обновляйте весь пакет, чтобы обновить fixed WebView2.
+**Portable Full** с соседней **WebView2/** и установщики NSIS/MSI собираются только через ручной запуск Actions с **full_bundle=true**. Отдельный артефакт **lumen-audio-windows-x64-full** содержит ZIP **Lumen-Audio-0.2.0-beta.2-windows-x64-portable-full.zip** и установщики. Full предназначен в том числе для запуска без системного Evergreen и без интернета; лимит Lite на него не распространяется. Установщики при отсутствии Evergreen используют загрузочный bootstrapper и требуют интернета.
 
-В бета-релизе 0.2.0 доступен Windows Portable. Windows x64 **NSIS .exe** и **MSI .msi** в релизе 0.1.0 относятся к предыдущей версии. Workflow умеет собирать новые установщики отдельно.
+Медиатека, настройки, DSP, профили EQ, подписки, позиции эпизодов, очередь скробблинга, журнал Undo, кэш, логи и профиль WebView остаются в **./data/**. Недоступный для записи каталог вызывает ошибку без молчаливого переноса данных в AppData.
+
+Для обновления закройте приложение, распакуйте новую версию **в отдельную папку** и перенесите копию своей data/. Исходная музыка остаётся по выбранным путям; они должны быть доступны. **Не передавайте свою data/ другим людям:** там могут быть ключи подключений. Для Full обновляйте весь пакет вместе с fixed runtime. В опубликованном beta.1 ZIP использовался именно fixed WebView2; отсутствие WebView2/ в Lite beta.2 ожидаемо.
 
 ### macOS
 
-Готовый **.dmg** для Apple Silicon опубликован в 0.1.0; пакет 0.2.0 для macOS в этом релизе не публикуется. Откройте DMG, перенесите **Lumen Audio.app** в Applications и запустите. Минимальная macOS — 12. На macOS 26+ используется NSGlassEffectView, на более старых — NSVisualEffectView. Главное окно Windows использует Acrylic / Mica с CSS fallback; Mini сохраняет прозрачные углы.
+Готовый **.dmg** для Apple Silicon опубликован в 0.1.0. Новый CI готовит macOS arm64 .app.zip и .dmg для черновика beta.2; их работоспособность ещё нужно подтвердить облачной сборкой и приёмкой. Откройте DMG, перенесите **Lumen Audio.app** в Applications и запустите. Минимальная macOS — 12. На macOS 26+ используется NSGlassEffectView, на более старых — NSVisualEffectView. Главное окно Windows использует Acrylic / Mica с CSS fallback; Mini сохраняет прозрачные углы.
 
 Пакеты **не подписаны и не нотарифицированы**. SmartScreen / Gatekeeper могут потребовать явного разрешения запуска. Проверяйте источник и SHA256SUMS.txt; отключать системную защиту целиком не требуется.
 
@@ -110,14 +122,14 @@ rustup target add x86_64-pc-windows-msvc
 npm exec --yes --package=@tauri-apps/cli@2.13.1 -- tauri build --ci --target x86_64-pc-windows-msvc --bundles "nsis,msi" -- --locked
 ~~~
 
-Результат — target/release/bundle/ либо target/<target>/release/bundle/ при явном target. Portable после Windows-сборки:
+Результат — target/release/bundle/ либо target/<target>/release/bundle/ при явном target. Portable Lite упаковывается в CI по явному списку файлов; вручную копировать target/ в ZIP не нужно. Для Portable Full после Windows-сборки:
 
 ~~~powershell
 python scripts/download_webview2.py target/portable-webview2
-python scripts/package_portable.py --exe target/x86_64-pc-windows-msvc/release/lumen-audio.exe --webview2 "<путь к распакованному fixed WebView2 из предыдущей команды>" --version 0.2.0 --output dist-windows/Lumen-Audio-0.2.0-windows-x64-portable.zip
+python scripts/package_portable.py --exe target/x86_64-pc-windows-msvc/release/lumen-audio.exe --webview2 "<путь к распакованному fixed WebView2 из предыдущей команды>" --version 0.2.0-beta.2 --output dist-windows/Lumen-Audio-0.2.0-beta.2-windows-x64-portable-full.zip
 ~~~
 
-Теги v* запускают [workflow](.github/workflows/build.yml): тесты / Clippy, macOS arm64 .app.zip + .dmg, Windows x64 Portable ZIP с fixed WebView2 + NSIS + MSI, SHA-256 и публикация GitHub Release. Суффикс -beta.1 создаёт prerelease. Ручной запуск по умолчанию собирает Windows; target=all добавляет macOS.
+Единственный [workflow](.github/workflows/lumen-audio-ci.yml) проверяет Windows x64 и macOS arm64, использует Swatinem/rust-cache и сохраняет артефакты на 7 дней. По умолчанию Windows собирается без установщиков: только Portable Lite ≤ 80 MiB; macOS — .app.zip + .dmg. Ручной параметр full_bundle=true добавляет отдельный Windows Full ZIP с fixed WebView2 и NSIS/MSI. SHA-256 проверяется перед загрузкой артефактов и повторно при сборке релиза. Push тега v* создаёт или обновляет только **draft prerelease** с общим SHA256SUMS.txt и [заметками beta.2](docs/RELEASE_NOTES_0.2.0-beta.2.md); опубликованные релизы workflow изменять отказывается. Тег должен совпадать с базовой версией Cargo/Tauri (например, v0.2.0-beta.2); для нетеговых прогонов используется суффикс -beta.2. Публикация черновика остаётся отдельным действием.
 
 В profile.dev сохранены **debug = 0, incremental = false**. Для rubato / player-audio включена dev-оптимизация; release использует thin LTO. Debug GUI smoke: timeout -k 2s 43s python3 scripts/run_native_smoke.py services (также beta, audio, regression, polish, visual). Ожидание отчёта ограничено 39 секундами; данные каждого прогона изолированы в .runtime/.
 
